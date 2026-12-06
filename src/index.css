@@ -1,0 +1,101 @@
+:root {
+  --fg: #1f2328;
+  --muted: #656d76;
+  --bg: #f4f5f7;
+  --panel: #fff;
+  --border: #d8dee4;
+  --border-strong: #afb8c1;
+  --focus: #0969da;
+  --danger: #cf222e;
+  --warn: #bf8700;
+  --ok: #1a7f37;
+
+  --alpha: #2563eb;
+  --alpha-soft: #dbeafe;
+  --alpha-ink: #1e3a8a;
+  --beta: #ea580c;
+  --beta-soft: #ffedd5;
+  --beta-ink: #7c2d12;
+
+  font: 15px/1.5 system-ui, 'Segoe UI', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+  color: var(--fg);
+  background: var(--bg);
+  color-scheme: light;
+  -webkit-font-smoothing: antialiased;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+#root {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 24px 20px 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+h1,
+h2 {
+  margin: 0;
+  line-height: 1.3;
+}
+
+h1 {
+  font-size: 24px;
+}
+
+h2 {
+  font-size: 16px;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  border: 1px solid var(--border);
+  background: var(--panel);
+  border-radius: 6px;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  background: #f6f8fa;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+input[type='number'],
+input:not([type]),
+select {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 4px 8px;
+  background: var(--panel);
+}
+
+.muted {
+  color: var(--muted);
+}

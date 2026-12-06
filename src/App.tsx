@@ -1,0 +1,126 @@
+import { useState } from 'react'
+import { ActionTable } from './components/ActionTable.tsx'
+import { CycleInput } from './components/CycleInput.tsx'
+import { fmtDamage, fmtInt, lockoutFailed, lockoutOk, lockoutText } from './components/describe.ts'
+import { OptionsPanel } from './components/OptionsPanel.tsx'
+import { Timeline } from './components/Timeline.tsx'
+import { DEFAULT_OPTIONS, simulate } from './sim/engine.ts'
+import { CHARACTER_NAME, SKILLS } from './sim/skills.ts'
+import type { SkillCode } from './sim/types.ts'
+import './App.css'
+
+function App() {
+  const [sequence, setSequence] = useState<SkillCode[]>([])
+  const [options, setOptions] = useState(DEFAULT_OPTIONS)
+  const [optionsVersion, setOptionsVersion] = useState(0)
+  const [zoom, setZoom] = useState(1)
+
+  const result = simulate({ sequence, options })
+  const cooldownWaits = result.actions.filter((a) => a.cooldownWait)
+
+  return (
+    <>
+      <header className="app-header">
+        <h1>제로 스킬 사이클</h1>
+        <dl className="stats">
+          <div>
+            <dt>길이</dt>
+            <dd>{fmtInt(result.duration)}<small>ms</small></dd>
+          </div>
+          <div>
+            <dt>피해량</dt>
+            <dd>{fmtDamage(result.totalDamage)}<small>%</small></dd>
+          </div>
+          <div>
+            <dt>초당</dt>
+            <dd>{fmtInt(result.dps)}<small>%/s</small></dd>
+          </div>
+        </dl>
+      </header>
+
+      <CycleInput
+        sequence={sequence}
+        result={result}
+        onChange={setSequence}
+        rhinne={options.rhinne}
+        onRhinneChange={(rhinne) => setOptions({ ...options, rhinne })}
+      />
+
+      <section className="panel">
+        <header className="section-header">
+          <h2>타임라인</h2>
+          <label className="zoom-field">
+            배율
+            <input
+              type="number"
+              defaultValue="1.0"
+              min={0.2}
+              max={5}
+              step={0.1}
+              onChange={(e) => {
+                const v = e.target.valueAsNumber
+                if (Number.isFinite(v) && v >= 0.2 && v <= 5) setZoom(v)
+              }}
+            />
+            x
+          </label>
+        </header>
+        <Timeline result={result} zoom={zoom} />
+        {result.lockouts.length > 0 && (
+          <ul className="lockout-notes" aria-label="쉐레 캔슬 판정">
+            {result.lockouts.map((l) => {
+              const state = lockoutOk(l) ? 'ok' : lockoutFailed(l) ? 'fail' : 'info'
+              return (
+                <li key={l.actionId} className={`lockout-note ${state}`}>
+                  <strong>
+                    {l.cycle}태그 {CHARACTER_NAME[l.character]} {SKILLS[l.skill].name} {fmtInt(l.cast)}ms
+                  </strong>
+                  {' · '}{lockoutText(l)}
+                </li>
+              )
+            })}
+          </ul>
+        )}
+        {cooldownWaits.length > 0 && (
+          <p className="note">
+            쿨타임이 돌지 않아 기다린 스킬이 {cooldownWaits.length}개 있습니다
+            (합계 {fmtInt(cooldownWaits.reduce((sum, a) => sum + a.cooldownWait!, 0))}ms).
+          </p>
+        )}
+        {result.dropped.length > 0 && (
+          <p className="note">
+            큐에 들어갔지만 나가지 못하고 사라진 어시스트가 {result.dropped.length}개 있습니다
+            (어시스트 구간 끝 뒤에 나갈 차례 {result.dropped.filter((d) => d.reason === 'expired').length}개,
+            나가기 전에 태그 {result.dropped.filter((d) => d.reason === 'tag').length}개).
+          </p>
+        )}
+      </section>
+
+      <details className="panel" open>
+        <summary>설정</summary>
+        <div className="details-body">
+          <OptionsPanel key={optionsVersion} options={options} onChange={setOptions} />
+          <button
+            type="button"
+            className="text-button"
+            onClick={() => {
+              setOptions(DEFAULT_OPTIONS)
+              setOptionsVersion(optionsVersion + 1)
+            }}
+          >
+            기본값으로
+          </button>
+        </div>
+      </details>
+
+      <details className="panel">
+        <summary>동작 목록</summary>
+        <div className="details-body">
+          <ActionTable result={result} />
+        </div>
+      </details>
+    </>
+  )
+}
+
+export default App

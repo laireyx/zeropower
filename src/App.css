@@ -1,0 +1,849 @@
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 16px;
+}
+
+.section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.section-header h2,
+details.panel > summary {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.text-button {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  padding: 4px 8px;
+  font-size: 13px;
+}
+
+.text-button:hover:not(:disabled) {
+  background: #eef1f4;
+  color: var(--fg);
+}
+
+/* 머리말과 결과 */
+.app-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+
+.app-header h1 {
+  font-size: 20px;
+}
+
+.stats {
+  display: flex;
+  gap: 28px;
+  margin: 0;
+}
+
+.stats div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.stats dt {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.stats dd {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.stats dd small {
+  margin-left: 2px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+/* 아이콘 */
+.skill-icon {
+  display: block;
+  flex: none;
+}
+
+.icon-fallback {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  background: #eaeef2;
+  color: var(--fg);
+  line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+/* 스킬 팔레트 */
+.palette {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.palette-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.palette-group + .palette-group {
+  padding-left: 16px;
+  border-left: 1px solid var(--border);
+}
+
+/* 체인 버튼: 아이콘 아래 칸마다 연계 한 단계, 다음에 들어갈 단계를 진하게 */
+.chain-button {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.chain-steps {
+  display: flex;
+  gap: 2px;
+}
+
+.chain-steps i {
+  width: 8px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--border);
+}
+
+.chain-steps i.next {
+  background: var(--fg);
+}
+
+/* 다른 딜레이 버전 아이콘: 원래 아이콘 오른쪽 아래에 (벽)을 반투명하게 겹쳐 쓴다 */
+.icon-variant {
+  position: relative;
+  display: block;
+  flex: none;
+}
+
+.icon-variant-label {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding: 0 1px;
+  border-radius: 2px;
+  background: rgb(255 255 255 / 55%);
+  color: rgb(0 0 0 / 75%);
+  font-weight: 600;
+  line-height: 1.1;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.icon-button {
+  padding: 3px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  line-height: 0;
+}
+
+.icon-button:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  background: #f6f8fa;
+}
+
+.icon-button:active {
+  transform: translateY(1px);
+}
+
+.palette-presets {
+  display: flex;
+  gap: 2px;
+  margin-left: auto;
+}
+
+/* 버프 */
+.buff-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.buff-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px 3px 3px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.buff-toggle:hover {
+  border-color: var(--border-strong);
+}
+
+.buff-toggle .skill-icon,
+.buff-toggle .icon-fallback {
+  filter: grayscale(1);
+  opacity: 0.5;
+}
+
+.buff-toggle[aria-pressed='true'] {
+  border-color: #c9a227;
+  background: #fdf6e0;
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.buff-toggle[aria-pressed='true'] .skill-icon,
+.buff-toggle[aria-pressed='true'] .icon-fallback {
+  filter: none;
+  opacity: 1;
+}
+
+/* 스킬 순서 */
+.sequence-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.sequence {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 6px 0;
+  min-height: 52px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sequence-empty {
+  align-self: center;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.sequence-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 2px 2px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  line-height: 1;
+}
+
+.sequence-item small {
+  font-size: 10px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.sequence-item:hover:not(:disabled) {
+  border-color: #ffcecb;
+  background: #ffebe9;
+}
+
+.sequence-item:hover .skill-icon {
+  opacity: 0.45;
+}
+
+.divider {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  margin: 0 6px;
+  padding-left: 6px;
+  font-size: 11px;
+  line-height: 1.2;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.divider.tag {
+  border-left: 2px solid var(--fg);
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.divider.tag small {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.divider.window {
+  border-left: 2px dashed var(--border-strong);
+}
+
+.sequence-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+/* 타임라인 */
+.zoom-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.zoom-field input {
+  width: 64px;
+  text-align: right;
+}
+
+.timeline-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.timeline {
+  display: grid;
+  width: max-content;
+}
+
+.lane-row {
+  display: contents;
+}
+
+.lane-label {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  padding-left: 12px;
+  background: var(--panel);
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.ruler {
+  position: relative;
+  height: 30px;
+  border-bottom: 1px solid var(--border);
+  background-image: repeating-linear-gradient(
+    to right,
+    var(--border) 0 1px,
+    transparent 1px var(--minor)
+  );
+  background-size: 100% 5px;
+  background-repeat: no-repeat;
+  background-position: bottom;
+}
+
+.tick {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  padding: 3px 0 0 4px;
+  border-left: 1px solid var(--border);
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.flag {
+  position: absolute;
+  bottom: 5px;
+  z-index: 2;
+  padding: 0 5px;
+  border-radius: 3px;
+  font-size: 11px;
+  line-height: 16px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.flag.tag {
+  background: var(--fg);
+  color: #fff;
+}
+
+.flag.window {
+  background: var(--panel);
+  color: var(--muted);
+  border: 1px dashed var(--border-strong);
+}
+
+.flag.end {
+  background: var(--panel);
+  color: var(--fg);
+  border: 1px solid var(--border-strong);
+}
+
+.lane {
+  position: relative;
+  height: 44px;
+  border-bottom: 1px solid var(--border);
+}
+
+.lane-row:last-child > * {
+  border-bottom: 0;
+}
+
+.marker {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.marker.tag {
+  border-left: 2px solid var(--fg);
+  opacity: 0.55;
+}
+
+.marker.window {
+  border-left: 1px dashed var(--border-strong);
+}
+
+.marker.end {
+  border-left: 2px solid var(--border-strong);
+}
+
+.block {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  padding-left: 2px;
+  overflow: hidden;
+  border: 1px solid var(--c);
+  border-radius: 4px;
+  background: var(--c-soft);
+}
+
+.block.char-alpha {
+  --c: #6b8fe8;
+  --c-soft: #edf2ff;
+}
+
+.block.char-beta {
+  --c: #e89a6b;
+  --c-soft: #fff3eb;
+}
+
+.block.role-assist {
+  border-style: dashed;
+  background: repeating-linear-gradient(135deg, var(--c-soft) 0 4px, var(--panel) 4px 7px);
+}
+
+.block.role-wait {
+  border: 1px dashed var(--border-strong);
+  background: repeating-linear-gradient(135deg, #eef0f3 0 3px, var(--panel) 3px 6px);
+}
+
+.block.role-wait .skill-icon {
+  opacity: 0.4;
+  filter: grayscale(1);
+}
+
+.block .skill-icon {
+  border-radius: 3px;
+}
+
+.block.canceled {
+  border-right: 3px solid var(--danger);
+}
+
+.block.cut-by-tag {
+  border-right: 3px dotted var(--fg);
+}
+
+
+.note {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--warn);
+}
+
+/* 접는 패널 */
+details.panel {
+  padding: 12px 16px;
+}
+
+details.panel > summary {
+  cursor: pointer;
+}
+
+.details-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.details-body > * {
+  align-self: stretch;
+}
+
+.details-body > .text-button {
+  align-self: flex-start;
+}
+
+/* 설정 */
+.options-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+legend {
+  padding: 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.field select {
+  max-width: 60%;
+}
+
+.input-unit {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.input-unit input {
+  width: 84px;
+  text-align: right;
+}
+
+.check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.check small {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* 동작 목록 */
+.table-scroll {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+th,
+td {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+  text-align: right;
+  white-space: nowrap;
+}
+
+thead th {
+  font-weight: 500;
+  color: var(--muted);
+}
+
+td.text {
+  text-align: left;
+}
+
+td.notes {
+  min-width: 240px;
+  white-space: normal;
+  color: var(--muted);
+}
+
+.row-wait td {
+  color: var(--muted);
+}
+
+@media (max-width: 720px) {
+  .stats {
+    gap: 16px;
+  }
+
+  .palette-group + .palette-group {
+    padding-left: 0;
+    border-left: 0;
+  }
+}
+
+/* 쿨타임 대기 */
+.sequence-item.cooldown-wait {
+  outline: 2px solid var(--warn);
+  outline-offset: -2px;
+  border-radius: 4px;
+}
+
+.sequence-item.cooldown-wait small {
+  color: var(--warn);
+}
+
+.cooldown-gap {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  z-index: 1;
+  border: 1px dashed var(--warn);
+  border-radius: 4px;
+  background: repeating-linear-gradient(135deg, rgb(191 135 0 / 0.18) 0 3px, transparent 3px 6px);
+}
+
+/* 쉐레 캔슬: 시전 뒤 후딜 도중에 태그 가능 상태가 되면 그 순간 태그 */
+.sequence-item.lockout-ok {
+  outline: 2px solid var(--ok);
+  outline-offset: -2px;
+  border-radius: 4px;
+}
+
+.sequence-item.lockout-fail {
+  outline: 2px solid var(--danger);
+  outline-offset: -2px;
+  border-radius: 4px;
+}
+
+.sequence-item.lockout-ok small {
+  color: var(--ok);
+}
+
+.sequence-item.lockout-fail small {
+  color: var(--danger);
+}
+
+.block.lockout-ok {
+  border-right: 3px solid var(--ok);
+}
+
+.block.lockout-fail {
+  box-shadow: inset 0 0 0 2px var(--danger);
+}
+
+.marker.ready {
+  border-left: 2px dotted var(--ok);
+}
+
+.flag.ready {
+  background: var(--panel);
+  color: var(--ok);
+  border: 1px solid var(--ok);
+}
+
+.lockout-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}
+
+.lockout-note {
+  padding-left: 8px;
+  border-left: 3px solid var(--border-strong);
+  color: var(--muted);
+}
+
+.lockout-note strong {
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.lockout-note.ok {
+  border-left-color: var(--ok);
+}
+
+.lockout-note.fail {
+  border-left-color: var(--danger);
+  color: var(--danger);
+}
+
+/* 타임라인 커서: 커서 시각의 세로선과 그 시각에 걸친 동작을 보여 주는 툴팁 */
+.timeline {
+  position: relative;
+}
+
+.hover-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  width: 0;
+  border-left: 1px solid var(--focus);
+  pointer-events: none;
+}
+
+.block.hovered {
+  outline: 2px solid var(--focus);
+  outline-offset: -1px;
+}
+
+.timeline-tip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 340px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--panel);
+  box-shadow: 0 6px 20px rgb(31 35 40 / 0.15);
+  font-size: 12px;
+  line-height: 1.45;
+  pointer-events: none;
+}
+
+.tip-time {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.tip-action {
+  padding-left: 8px;
+  border-left: 3px solid var(--c, var(--border-strong));
+  font-variant-numeric: tabular-nums;
+}
+
+.tip-action.char-alpha {
+  --c: #6b8fe8;
+}
+
+.tip-action.char-beta {
+  --c: #e89a6b;
+}
+
+.tip-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tip-head .skill-icon {
+  border-radius: 3px;
+}
+
+.tip-note {
+  color: var(--muted);
+}
+
+.tip-flag.ready strong {
+  color: var(--ok);
+}
+
+.tip-gap {
+  color: var(--warn);
+}
+
+/* 어시스트 큐: 어시스트 줄 아래쪽 띠 */
+.lane.with-queue {
+  height: 70px;
+}
+
+.lane.with-queue .block {
+  bottom: 30px;
+}
+
+.lane.with-queue .block.queue-block {
+  top: auto;
+  bottom: 5px;
+  height: 20px;
+  padding-left: 1px;
+  border-style: dotted;
+  background: var(--panel);
+}
+
+
+/* 나가지 못하고 사라진 큐 (구간 끝, 태그) */
+.block.queue-tag,
+.block.queue-expired {
+  border-right: 3px dotted var(--fg);
+}
+
+.block.queue-tag .skill-icon,
+.block.queue-expired .skill-icon {
+  opacity: 0.5;
+}
+
+.lane-label.with-queue {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding-top: 14px;
+  padding-bottom: 6px;
+}
+
+.lane-label.with-queue small {
+  font-size: 11px;
+}

@@ -1,0 +1,446 @@
+/*
+ * 제로 태그 시뮬레이션
+ *
+ * 입력은 본체가 쓰는 스킬 순서 하나다. 연속된 같은 캐릭터 스킬이 1태그가 되고,
+ * 캐릭터가 바뀌는 곳에서 태그한다. 시각 0에 첫 스킬의 캐릭터로 태그해 들어왔다고 본다.
+ * 공용 스킬(쉐도우 레인)은 그때의 본체가 쓰고 태그를 일으키지 않는다.
+ *
+ * 규칙 (출처는 docs/references.md):
+ * - 본체 딜레이: 다음 스킬이 같은 체인의 다음 스킬이면 연계 딜레이, 아니면 일반 딜레이.
+ * - 태그 가능 상태: 직전 태그로부터 태그 쿨타임(3,120ms)이 지나면 된다. 어시스트가 진행 중이어도 밀리지 않는다
+ *   (사용자 결정).
+ * - 태그: 태그 시각은 상대 캐릭터 스킬을 쓰는 순간이다. 그때 쓰던 스킬의 남은 딜레이는 캔슬된다.
+ *   시뮬레이터는 상대 캐릭터 스킬을 쓸 수 있는 가장 이른 시각에 쓴다고 본다: 1태그 마지막 스킬 시전 시각,
+ *   태그 가능 시각, 그 스킬의 쿨타임이 도는 시각 중 가장 늦은 때 (쉐레 캔슬은 아래).
+ *   마지막 태그 뒤에는 다음 스킬이 없으므로, 마지막 스킬 시전 시각과 태그 가능 시각 중 늦은 쪽을 순서 전체의 길이로 쓴다.
+ * - 쉐레 캔슬 (lockout 스킬, 쉐도우 레인): 후딜 동안 조작불능이다. 1태그의 마지막 스킬이면,
+ *   시전한 뒤 후딜 도중에 태그 가능 상태가 될 때만 그 순간 태그해서 남은 후딜을 캔슬한다.
+ *   이 판정에서만 태그 가능 상태는 태그 쿨타임이 끝날 때 진행 중인 어시스트가 끝날 때까지 밀린다 (사용자 결정, 확인 안 됨).
+ *   시전할 때 이미 태그 가능 상태였으면 후딜이 끝난 뒤 태그한다. 쉐도우 레인은 어시스트를 부르지 않는다.
+ * - 재사용 대기시간: 쿨타임이 돌지 않은 스킬은 돌 때까지 기다렸다가 쓴다 (태그도 같이 밀린다).
+ *   래피드 타임: 본체가 스킬을 쓸 때마다, 그 스킬과 같은 체인(같은 키)을 뺀 모든 스킬의 남은 쿨타임이
+ *   RAPID_TIME만큼 줄어든다 (rapidTime: false인 스킬은 빼고).
+ *   어시스트는 쿨타임과 무관하고 래피드 타임도 일으키지 않는 것으로 본다.
+ * - 초월자 륀느의 기원 (rhinne): 본체 스킬을 쓸 때마다 래피드 타임이 한 번 더 발동해서,
+ *   방금 쓴 스킬을 포함한 모든 스킬의 남은 쿨타임을 RAPID_TIME만큼 더 줄인다. 추가 타격 피해량은 넣지 않는다.
+ * - 어시스트: 태그 후 assistDuration 동안 본체가 쓴 스킬마다 상대가 대응 스킬을 쓴다.
+ *   다음 태그로 본체가 되면 진행 중이던 동작은 끊긴다.
+ * - 첫 어시스트: 태그 + firstAssistDelay와, 나가는 캐릭터의 태그 직전 스킬이 끝나는 시각 중 늦은 쪽부터.
+ *   그 전까지 어시스트 캐릭터는 대기 동작 중인 것으로 본다.
+ * - 큐 (1칸):
+ *   어시스트 캐릭터가 동작 중이면 새 어시스트는 큐에 들어간다.
+ *   큐가 차 있는데 또 들어오면 현재 동작을 캔슬하고, 큐에 있던 스킬을 바로 쓰고, 새 것을 큐에 넣는다.
+ *   큐의 스킬은 앞 동작이 끝나거나 연계로 나간다. 나갈 차례가 어시스트 구간 끝(태그 + 3,000ms) 이하면 나가고,
+ *   그보다 늦으면 구간 끝에 사라진다 (사용자 확인: 윈문윈문의 파워 스텀프는 3,000ms에 나가고,
+ *   기원 중 윈윈문윈 → 쉐레의 마지막 어스 브레이크는 3,150ms 차례라 나가지 않는다).
+ *   나가기 전에 태그하면 사라진다. 예외: 기원 중 윈윈스 ×4의 마지막 어스 브레이크는 3,000ms 차례인데도 실측에서
+ *   나가지 않지만 특수한 예외로 보고 넣지 않는다 (사용자 결정).
+ * - 어시스트 딜레이: 다음 어시스트가 같은 체인의 다음 스킬이면 연계 딜레이 뒤에 이어서 나간다.
+ */
+import { baseSkill, CHAIN_ROOT, HEXA_MAX, RAPID_TIME, SKILLS } from './skills.ts'
+import type {
+  Character,
+  DroppedAssist,
+  LockoutCheck,
+  LockoutOutcome,
+  CycleResult,
+  QueuedAssist,
+  SimInput,
+  SimOptions,
+  SimResult,
+  SkillCode,
+  TimelineAction,
+} from './types.ts'
+
+/**
+ * 태그 쿨타임 (ms): 직전 태그로부터 이 시간이 지나야 태그 가능 상태가 된다.
+ * 3000이 아니라 3120 (사용자 확인, 2026-12-06). 고정값이라 설정에 두지 않는다.
+ */
+export const TAG_COOLDOWN = 3120
+
+export const DEFAULT_OPTIONS: SimOptions = {
+  assistDuration: 3000,
+  firstAssistDelay: 60,
+  cooldownReduction: 3,
+  cooldownPercent: 6,
+  rhinne: false,
+}
+
+/** 피해량은 HEXA 최대 레벨 기준 */
+export const skillDamage = (code: SkillCode) => SKILLS[code].damage(HEXA_MAX)
+
+/**
+ * 재사용 대기시간 감소 (인벤 2304/48082):
+ * % 감소를 먼저 곱하고, 고정 감소(초)는 10초까지는 1초씩, 10초 아래로는 1초당 5%씩 줄인다.
+ * 고정 감소로는 5초 미만이 되지 않는다.
+ */
+export function reducedCooldown(base: number, o: Pick<SimOptions, 'cooldownReduction' | 'cooldownPercent'>): number {
+  let t = base * (1 - o.cooldownPercent / 100)
+  if (o.cooldownReduction > 0 && t > 5000) {
+    const seconds = o.cooldownReduction * 1000
+    const direct = Math.min(seconds, Math.max(0, t - 10000))
+    t -= direct
+    const rest = seconds - direct
+    if (rest > 0) t *= 1 - 0.05 * (rest / 1000)
+    t = Math.max(5000, t)
+  }
+  return Math.round(Math.max(0, t))
+}
+
+/**
+ * 본체가 code를 at에 썼을 때 쿨타임 갱신. readyAt은 스킬 → 쿨타임이 끝나는 시각 (다른 딜레이 버전은 원래 스킬로 센다,
+ * readyTime으로 읽는다).
+ * 래피드 타임으로 다른 체인 스킬의 남은 쿨타임을 줄이고, 쓴 스킬의 쿨타임을 시작한다.
+ * 초월자 륀느의 기원 중이면 래피드 타임이 쓴 스킬까지 포함해 모든 스킬을 한 번 더 줄인다.
+ */
+export function applySkillUse(readyAt: Map<SkillCode, number>, code: SkillCode, at: number, o: SimOptions) {
+  rapidTime(readyAt, at, (other) => CHAIN_ROOT[other] !== CHAIN_ROOT[code])
+  const cd = cooldownOf(code, o)
+  if (cd > 0) readyAt.set(baseSkill(code), at + cd)
+  if (o.rhinne) rapidTime(readyAt, at, () => true)
+}
+
+/** code의 쿨타임이 끝나는 시각 (쿨타임이 돌고 있지 않으면 0) */
+export function readyTime(readyAt: Map<SkillCode, number>, code: SkillCode): number {
+  return readyAt.get(baseSkill(code)) ?? 0
+}
+
+/** 래피드 타임 한 번: applies인 스킬의 남은 쿨타임을 RAPID_TIME만큼 줄인다 */
+function rapidTime(readyAt: Map<SkillCode, number>, at: number, applies: (code: SkillCode) => boolean) {
+  for (const [code, until] of readyAt) {
+    if (until > at && SKILLS[code].rapidTime !== false && applies(code)) {
+      readyAt.set(code, Math.max(at, until - RAPID_TIME))
+    }
+  }
+}
+
+/** 감소를 적용한 스킬의 재사용 대기시간 (ms). 쿨타임이 없으면 0 */
+export function cooldownOf(code: SkillCode, o: SimOptions): number {
+  const base = SKILLS[code].cooldown
+  return base === undefined ? 0 : reducedCooldown(base, o)
+}
+
+export function otherCharacter(c: Character): Character {
+  return c === 'alpha' ? 'beta' : 'alpha'
+}
+
+/**
+ * 순서의 스킬마다 그 스킬을 쓰는 캐릭터. 공용 스킬은 바로 앞 스킬의 캐릭터가 쓰고,
+ * 순서 맨 앞이면 뒤에 처음 나오는 캐릭터 스킬의 캐릭터 (없으면 알파)
+ */
+export function resolveCharacters(sequence: SkillCode[]): Character[] {
+  const out: Character[] = []
+  for (const [i, code] of sequence.entries()) {
+    const own = SKILLS[code].character
+    if (own) out.push(own)
+    else if (i > 0) out.push(out[i - 1])
+    else out.push(sequence.map((c) => SKILLS[c].character).find((c) => c !== undefined) ?? 'alpha')
+  }
+  return out
+}
+
+/** 본체로 쓸 때의 딜레이 */
+export function mainDelay(code: SkillCode, next: SkillCode | undefined): number {
+  const { delay, chainNext } = SKILLS[code]
+  if (next === undefined || next !== chainNext || delay.link === undefined) return delay.normal
+  return delay.link
+}
+
+/** 어시스트 캐릭터가 동작 cur 중일 때, 다음 어시스트 next를 시작할 수 있는 시각 */
+function freeAt(cur: TimelineAction, next: SkillCode): number {
+  if (cur.role !== 'assist') return cur.end
+  const def = SKILLS[cur.skill!]
+  const delay = def.assistDelay!
+  const linked = next === def.chainNext && delay.link !== undefined
+  return cur.start + (linked ? delay.link! : delay.normal)
+}
+
+interface Cycle {
+  cycle: number
+  main: Character
+  firstIndex: number
+  /** 본체 동작 */
+  actions: TimelineAction[]
+  /** 어시스트 캐릭터의 동작 (대기, 어시스트). 태그 시각이 정해지면 잘라서 결과에 넣는다 */
+  lane: TimelineAction[]
+  /** 큐에 들어갔지만 나가지 못하고 사라진 어시스트 */
+  dropped: DroppedAssist[]
+  /** 어시스트 구간이 끝날 때 큐에 남아 있던 어시스트 (구간 끝 뒤에 나갈 차례) */
+  leftover?: Pending & { wouldStart: number }
+  start: number
+  lastCast: number
+  mainEnd: number
+  tagAvailable: number
+  /** 쉐레 캔슬 판정에 쓰는 태그 가능 시각: 진행 중인 어시스트가 끝날 때까지 밀린다 */
+  lockoutReady: number
+  /** lockoutReady를 미룬 어시스트 */
+  lockoutBlockedBy?: number
+  /** 다음 태그 첫 스킬을 쓸 수 있는 가장 이른 시각 */
+  tagReady: number
+  tagOut: number
+}
+
+interface Pending {
+  skill: SkillCode
+  at: number
+  by: number
+}
+
+export function simulate({ sequence, options: o, carryOver }: SimInput): SimResult {
+  const actions: TimelineAction[] = []
+  const dropped: DroppedAssist[] = []
+  const lockouts: LockoutCheck[] = []
+
+  let nextId = 0
+  const make = (a: Omit<TimelineAction, 'id' | 'canceled' | 'cutByTag'>): TimelineAction => ({
+    ...a,
+    id: nextId++,
+    canceled: false,
+    cutByTag: false,
+
+  })
+
+  // 쿨타임이 끝나는 시각
+  const readyAt = new Map<SkillCode, number>()
+
+  /**
+   * 1태그 p의 어시스트를 태그 시각과 상관없이 돌린다.
+   * busyUntil: 어시스트 캐릭터가 태그 직전 스킬의 남은 딜레이로 묶여 있는 시각
+   */
+  const runAssists = (p: Cycle, preTag: TimelineAction | undefined, busyUntil: number) => {
+    const character = otherCharacter(p.main)
+    const windowEnd = p.start + o.assistDuration
+
+    // 첫 어시스트 전까지의 대기. 태그 직전 스킬의 남은 딜레이가 있으면 그만큼 길어진다
+    const firstReady = p.start + o.firstAssistDelay
+    let current: TimelineAction | null = null
+    if (busyUntil > firstReady) {
+      current = make({
+        character, role: 'wait', cycle: p.cycle,
+        ...(preTag ? { skill: preTag.skill, label: preTag.label, refAction: preTag.id } : { label: '대기' }),
+        start: p.start, end: busyUntil, naturalEnd: busyUntil, damage: 0,
+      })
+    } else if (o.firstAssistDelay > 0) {
+      current = make({
+        character, role: 'wait', cycle: p.cycle, label: '대기',
+        start: p.start, end: firstReady, naturalEnd: firstReady, damage: 0,
+      })
+    }
+    if (current) p.lane.push(current)
+
+    let queue: Pending | null = null
+
+    const start = (q: Pending, at: number) => {
+      // 연계로 다음 스킬이 이어지면 앞 동작은 그 시각에 끝난다
+      if (current && current.end > at) current.end = at
+      const def = SKILLS[q.skill]
+      const d = def.assistDelay!.normal
+      current = make({
+        character, role: 'assist', cycle: p.cycle, skill: q.skill, label: def.short,
+        start: at, end: at + d, naturalEnd: at + d,
+        damage: skillDamage(q.skill) * (def.assistDamageScale ?? 1),
+        triggeredBy: q.by,
+      })
+      p.lane.push(current)
+    }
+
+    const nextStart = (q: Pending) => Math.max(current ? freeAt(current, q.skill) : q.at, q.at)
+
+    const flush = (upTo: number) => {
+      if (!queue) return
+      const s = nextStart(queue)
+      if (s > upTo) return
+      // 태그 전에 나가지 못하면 closeCycle에서 뺀다
+      start(queue, s)
+      queue = null
+    }
+
+    for (const m of p.actions) {
+      if (m.start >= windowEnd) break
+      const triggers = SKILLS[m.skill!].triggers
+      if (!triggers) continue
+      const q: Pending = { skill: triggers, at: m.start, by: m.id }
+      flush(q.at)
+      if (!queue && (!current || freeAt(current, q.skill) <= q.at)) {
+        start(q, q.at)
+      } else if (!queue) {
+        queue = q
+      } else {
+        current!.end = q.at
+        current!.canceled = true
+        start(queue, q.at)
+        queue = q
+      }
+    }
+    // 큐의 스킬은 어시스트 구간 끝 시각까지만 나갈 수 있다 (끝 시각 포함, 사용자 확인)
+    flush(windowEnd)
+    if (queue) p.leftover = { ...queue, wouldStart: nextStart(queue) }
+  }
+
+  /** 태그 시각이 정해진 1태그를 마무리한다: 어시스트 줄을 태그에서 자르고, 쉐레 캔슬을 판정한다 */
+  const closeCycle = (p: Cycle, tagOut: number, last: boolean) => {
+    p.tagOut = tagOut
+    for (const a of p.lane) {
+      // 태그 뒤에 나갈 어시스트는 나가지 못한다 (큐에 남아 있던 어시스트, 어시스트 지속시간이 태그 쿨타임보다 길 때)
+      if (a.role === 'assist' && a.start >= tagOut) {
+        const by = p.actions.find((m) => m.id === a.triggeredBy)!
+        p.dropped.push({
+          cycle: p.cycle, character: a.character, skill: a.skill!,
+          triggeredBy: by.id, triggeredAt: by.start, wouldStart: a.start, reason: 'tag', at: tagOut,
+        })
+        continue
+      }
+
+      if (a.end > tagOut) {
+        a.end = tagOut
+        a.cutByTag = true
+      }
+      actions.push(a)
+    }
+    if (p.leftover) {
+      // 구간 끝에 사라진다. 그 전에 태그했으면 태그로 사라진 것
+      const windowEnd = p.start + o.assistDuration
+      const expired = windowEnd <= tagOut
+      p.dropped.push({
+        cycle: p.cycle, character: otherCharacter(p.main), skill: p.leftover.skill,
+        triggeredBy: p.leftover.by, triggeredAt: p.leftover.at, wouldStart: p.leftover.wouldStart,
+        reason: expired ? 'expired' : 'tag', at: expired ? windowEnd : tagOut,
+      })
+    }
+    dropped.push(...p.dropped)
+
+    // 본체 줄에서는 태그 시각까지만 보이고, 남은 딜레이는 다음 태그 어시스트 쪽 대기로 이어진다
+    const lastMain = p.actions.at(-1)!
+    if (!last && lastMain.end > tagOut) lastMain.end = tagOut
+
+    for (const [j, m] of p.actions.entries()) {
+      if (!SKILLS[m.skill!].lockout) continue
+      const isLast = j === p.actions.length - 1
+      const outcome: LockoutOutcome = !isLast
+        ? 'notLast'
+        : p.lockoutReady <= m.start
+          ? 'tooEarly'
+          : tagOut < m.naturalEnd ? 'canceled' : 'tooLate'
+      lockouts.push({
+        actionId: m.id, cycle: p.cycle, character: p.main, skill: m.skill!,
+        cast: m.start, delayEnd: m.naturalEnd, tagAvailable: p.lockoutReady,
+        ...(p.lockoutBlockedBy !== undefined ? { blockedBy: p.lockoutBlockedBy } : {}),
+        ...(isLast ? { tagAt: tagOut } : {}),
+        outcome,
+      })
+    }
+  }
+
+  // 본체: 같은 캐릭터가 이어지는 구간마다 1태그
+  const characters = resolveCharacters(sequence)
+  const cycles: Cycle[] = []
+  for (let i = 0; i < sequence.length;) {
+    const main = characters[i]
+    const prev = cycles.at(-1)
+    const firstIndex = i
+    const list: TimelineAction[] = []
+    let earliest = prev ? prev.tagReady : 0
+    for (; i < sequence.length && characters[i] === main; i++) {
+      const code = sequence[i]
+      const start = Math.max(earliest, readyTime(readyAt, code))
+      const d = mainDelay(code, sequence[i + 1])
+      const action = make({
+        character: main, role: 'main', cycle: cycles.length + 1, skill: code, label: SKILLS[code].short,
+        start, end: start + d, naturalEnd: start + d, damage: skillDamage(code), seqIndex: i,
+        ...(start > earliest ? { cooldownWait: start - earliest } : {}),
+      })
+      list.push(action)
+      actions.push(action)
+      applySkillUse(readyAt, code, start, o)
+      earliest = start + d
+    }
+    const start = list[0].start
+    // 앞 태그는 이 태그 첫 스킬을 쓰는 순간 태그로 끝난다
+    if (prev) closeCycle(prev, start, false)
+
+    const p: Cycle = {
+      cycle: cycles.length + 1, main, firstIndex, actions: list, lane: [], dropped: [], start,
+      lastCast: list.at(-1)!.start, mainEnd: earliest, tagAvailable: 0, lockoutReady: 0, tagReady: 0, tagOut: 0,
+    }
+    cycles.push(p)
+    const preTag = prev?.actions.at(-1)
+    runAssists(p, preTag, preTag ? preTag.naturalEnd : start + (carryOver ?? 0))
+
+    // 태그 가능 상태: 태그 쿨타임이 끝나면. 진행 중인 어시스트는 태그로 끊긴다
+    p.tagAvailable = start + TAG_COOLDOWN
+    // 쉐레 캔슬에서는 태그 쿨타임이 끝날 때 진행 중인 어시스트가 있으면 그것이 끝날 때 태그 가능 상태가 된다
+    // (사용자 결정, 확인 안 됨: 윈문윈문 → 쉐레가 캔슬되려면 파워 스텀프 어시스트가 끝날 때까지 밀려야 한다).
+    // 어시스트 줄의 동작은 시작 순서대로 있고 겹치지 않으므로 한 번 훑으면 된다
+    p.lockoutReady = p.tagAvailable
+    for (const a of p.lane) {
+      if (a.role === 'assist' && a.start <= p.lockoutReady && a.end > p.lockoutReady) {
+        p.lockoutReady = a.end
+        p.lockoutBlockedBy = a.id
+      }
+    }
+    const lastMain = list.at(-1)!
+    if (SKILLS[lastMain.skill!].lockout) {
+      // 쉐레 캔슬: 시전 뒤에 태그 가능 상태가 되어야 그 순간 태그할 수 있다. 아니면 후딜을 다 채운다
+      p.tagReady = p.lockoutReady > lastMain.start ? p.lockoutReady : lastMain.naturalEnd
+    } else {
+      p.tagReady = Math.max(lastMain.start, p.tagAvailable)
+    }
+  }
+  const lastCycle = cycles.at(-1)
+  if (lastCycle) closeCycle(lastCycle, lastCycle.tagReady, true)
+
+  actions.sort((a, b) => a.start - b.start || a.id - b.id)
+  dropped.sort((a, b) => a.triggeredAt - b.triggeredAt)
+
+  const cycleResults: CycleResult[] = cycles.map((p) => ({
+    cycle: p.cycle,
+    main: p.main,
+    assist: otherCharacter(p.main),
+    start: p.start,
+    tagOut: p.tagOut,
+    tagAvailable: p.tagAvailable,
+
+    assistWindowEnd: Math.min(p.start + o.assistDuration, p.tagOut),
+    firstIndex: p.firstIndex,
+    skillCount: p.actions.length,
+    lastCast: p.lastCast,
+    mainEnd: p.mainEnd,
+  }))
+
+  // 어시스트 큐: 발동 시각보다 늦게 나간 어시스트는 그동안 큐에 있었다.
+  // 나가지 못한 어시스트는 구간 끝이나 태그 시각에 사라진다
+  const mainStart = new Map(actions.filter((a) => a.role === 'main').map((a) => [a.id, a.start]))
+  const queue: QueuedAssist[] = []
+  for (const a of actions) {
+    if (a.role !== 'assist' || a.triggeredBy === undefined) continue
+    const from = mainStart.get(a.triggeredBy)!
+    if (a.start > from) {
+      queue.push({
+        cycle: a.cycle, character: a.character, skill: a.skill!, triggeredBy: a.triggeredBy,
+        from, to: a.start, outcome: 'started', actionId: a.id,
+      })
+    }
+  }
+  for (const d of dropped) {
+    queue.push({
+      cycle: d.cycle, character: d.character, skill: d.skill, triggeredBy: d.triggeredBy,
+      from: d.triggeredAt, to: d.at, outcome: d.reason,
+    })
+  }
+  queue.sort((a, b) => a.from - b.from)
+
+  const duration = cycles.at(-1)?.tagOut ?? 0
+  const totalDamage = actions.reduce((acc, a) => acc + a.damage, 0)
+
+  return {
+    actions,
+    dropped,
+    queue,
+    cycles: cycleResults,
+    lockouts,
+    duration,
+    totalDamage,
+    dps: duration > 0 ? (totalDamage / duration) * 1000 : 0,
+    timelineEnd: Math.max(duration, ...actions.map((a) => a.end)),
+  }
+}

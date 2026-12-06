@@ -1,0 +1,183 @@
+import { Fragment } from 'react'
+import { BUFFS, nextInChain, PALETTE, PRESETS, SKILLS } from '../sim/skills.ts'
+import type { SimResult, SkillCode } from '../sim/types.ts'
+import { delayText, fmtInt, lockoutFailed, lockoutOk, lockoutText } from './describe.ts'
+import { SkillIcon } from './SkillIcon.tsx'
+
+interface Props {
+  sequence: SkillCode[]
+  result: SimResult
+  onChange: (next: SkillCode[]) => void
+  /** 초월자 륀느의 기원 버프 */
+  rhinne: boolean
+  onRhinneChange: (on: boolean) => void
+}
+
+const ALL_PRESETS = [...PRESETS.alpha, ...PRESETS.beta]
+
+/** 체인 버튼 툴팁: 체인의 스킬마다 딜레이·쿨타임, 다음에 들어갈 스킬은 ▶ */
+function chainTitle(chain: SkillCode[], next: SkillCode): string {
+  const lines = chain.map((code) => {
+    const def = SKILLS[code]
+    const cooldown = def.cooldown ? `, 재사용 대기시간 ${def.cooldown / 1000}초` : ''
+    const delay = def.lockout
+      ? `후딜 ${fmtInt(def.delay.normal)}ms 동안 조작불능, 측정값이 없어 임시 값`
+      : `딜레이 ${delayText(def.delay)}ms`
+    return `${code === next ? '▶' : '·'} ${def.name} (${delay}${cooldown})`
+  })
+  const common = SKILLS[next].character === undefined
+    ? '\n공용 스킬: 그때의 본체가 쓰고 태그하지 않음. 1태그 마지막에 쓰면 후딜 도중 태그 가능해질 때 태그로 캔슬 (쉐레 캔슬)'
+    : ''
+  const base = SKILLS[chain[0]].variantOf
+  const variant = base
+    ? `\n${SKILLS[chain[0]].name}: 같은 ${SKILLS[base].name} 스킬을 다른 딜레이로 쓰는 경우. 재사용 대기시간은 같이 돈다`
+    : ''
+  return `${lines.join('\n')}${common}${variant}\n누르면 ${SKILLS[next].name} 추가`
+}
+
+export function CycleInput({ sequence, result, onChange, rhinne, onRhinneChange }: Props) {
+  const mainBySeq = new Map(
+    result.actions.filter((a) => a.role === 'main').map((a) => [a.seqIndex!, a]),
+  )
+  const lockoutBy = new Map(result.lockouts.map((l) => [l.actionId, l]))
+
+  /** i번째 스킬 앞에 그릴 구분선 */
+  const dividerBefore = (i: number) => {
+    const cycle = result.cycles.find((p) => i >= p.firstIndex && i < p.firstIndex + p.skillCount)
+    if (!cycle || i === 0) return null
+    if (i === cycle.firstIndex) {
+      return (
+        <li className="divider tag" aria-label={`태그 ${fmtInt(cycle.start)}ms`}>
+          <span>태그</span>
+          <small>{fmtInt(cycle.start)}</small>
+        </li>
+      )
+    }
+    const cur = mainBySeq.get(i)
+    const prev = mainBySeq.get(i - 1)
+    // 어시스트 구간이 끝난 뒤의 스킬은 어시스트를 부르지 않는다
+    const windowEnd = cycle.assistWindowEnd
+    if (cur && prev && prev.start < windowEnd && cur.start >= windowEnd) {
+      return (
+        <li className="divider window" aria-label="어시스트 구간 끝">
+          <span>{fmtInt((windowEnd - cycle.start) / 1000)}s</span>
+        </li>
+      )
+    }
+    return null
+  }
+
+  return (
+    <section className="panel cycle-input">
+      <div className="palette" aria-label="스킬">
+        {PALETTE.map((chains, ci) => (
+          <div key={ci} className="palette-group">
+            {chains.map((chain) => {
+              // 버튼은 상태 없이 순서의 마지막 스킬만 보고 다음 연계를 정한다
+              const next = nextInChain(chain, sequence.at(-1))
+              return (
+                <button
+                  key={chain[0]}
+                  type="button"
+                  className="icon-button chain-button"
+                  onClick={() => onChange([...sequence, next])}
+                  title={chainTitle(chain, next)}
+                  aria-label={`${SKILLS[next].name} 추가`}
+                >
+                  {/* (벽) 버튼은 다음 연계(롤링 어썰터)를 보여 줄 때도 표시를 남긴다 */}
+                  <SkillIcon code={next} badge={SKILLS[chain[0]].variantLabel} />
+                  {chain.length > 1 && (
+                    <span className="chain-steps" aria-hidden="true">
+                      {chain.map((code) => <i key={code} className={code === next ? 'next' : undefined} />)}
+                    </span>
+                  )}
+
+                </button>
+              )
+            })}
+          </div>
+        ))}
+      </div>
+
+      <div className="buff-row">
+        <button
+          type="button"
+          className="buff-toggle"
+          aria-pressed={rhinne}
+          onClick={() => onRhinneChange(!rhinne)}
+          title={`${BUFFS.rhinne.name} ${rhinne ? '켜짐' : '꺼짐'}\n${BUFFS.rhinne.summary}\n눌러서 ${rhinne ? '끄기' : '켜기'}`}
+        >
+          <SkillIcon code="rhinne" size={28} />
+          <span>{BUFFS.rhinne.name}</span>
+        </button>
+        <div className="palette-presets">
+          {ALL_PRESETS.map((p) => (
+            <button
+              key={p.name}
+              type="button"
+              className="text-button"
+              onClick={() => onChange([...sequence, ...p.skills])}
+            >
+              + {p.name}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="sequence-row">
+        <ol className="sequence" aria-label="스킬 순서">
+          {sequence.length === 0 && (
+            <li className="sequence-empty">위의 스킬을 눌러 순서를 만드세요</li>
+          )}
+          {sequence.map((code, i) => {
+            const a = mainBySeq.get(i)
+            const lockout = a && lockoutBy.get(a.id)
+            const className = [
+              'sequence-item',
+              a?.cooldownWait && 'cooldown-wait',
+              lockout && lockoutOk(lockout) && 'lockout-ok',
+              lockout && lockoutFailed(lockout) && 'lockout-fail',
+            ].filter(Boolean).join(' ')
+            return (
+              <Fragment key={i}>
+                {dividerBefore(i)}
+                <li>
+                  <button
+                    type="button"
+                    className={className}
+                    onClick={() => onChange(sequence.toSpliced(i, 1))}
+                    title={`${SKILLS[code].name}${a ? `\n${fmtInt(a.start)}ms 시전 · 딜레이 ${a.naturalEnd - a.start}ms` : ''}${a?.cooldownWait ? `\n쿨타임이 돌 때까지 ${fmtInt(a.cooldownWait)}ms 기다림` : ''}${lockout ? `\n${lockoutText(lockout)}` : ''}\n눌러서 삭제`}
+                    aria-label={`${i + 1}번째 ${SKILLS[code].name} 삭제`}
+                  >
+                    <SkillIcon code={code} />
+                    <small>{a ? a.naturalEnd - a.start : ''}</small>
+                  </button>
+                </li>
+              </Fragment>
+            )
+          })}
+        </ol>
+        <div className="sequence-actions">
+          <button
+            type="button"
+            className="text-button"
+            onClick={() => onChange(sequence.slice(0, -1))}
+            disabled={sequence.length === 0}
+            title="마지막 스킬 지우기"
+          >
+            지우기
+          </button>
+          <button
+            type="button"
+            className="text-button"
+            onClick={() => onChange([])}
+            disabled={sequence.length === 0}
+            title="순서 전체 지우기"
+          >
+            초기화
+          </button>
+        </div>
+      </div>
+    </section>
+  )
+}
