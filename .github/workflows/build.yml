@@ -38,6 +38,9 @@ jobs:
       - name: Install dependencies
         run: pnpm ci
 
+      - name: Retrieve icons
+        run: pnpm icons
+
       - name: Build pages
         run: pnpm run build
 
