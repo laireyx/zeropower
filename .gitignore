@@ -23,8 +23,5 @@ dist-ssr
 *.sln
 *.sw?
 
-# 게임 리소스 (pnpm icons로 받음)
-src/assets/skill-icons/
-
 # docs
 docs/**/*.md
