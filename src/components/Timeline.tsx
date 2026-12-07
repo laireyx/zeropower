@@ -31,6 +31,8 @@ const LANES: { name: string; roles: ActionRole[]; queue?: true }[] = [
 const LABEL_STEPS = [100, 200, 500, 1000];
 const ICON_SIZE = 22;
 const QUEUE_ICON_SIZE = 14;
+/** 블록을 1px 넓혀, 맞닿은 블록의 테두리가 한 줄로 겹치게 한다 */
+const BORDER_OVERLAP = 1;
 /** 추가 공격 줄의 아이콘. 커서가 아이콘 위에 있으면 툴팁에 넣는다 */
 const EXTRA_ICON_SIZE = 18;
 const LABEL_WIDTH = 64;
@@ -242,7 +244,7 @@ export function Timeline({ result, zoom, onEgoTrigger }: Props) {
                         ]
                           .filter(Boolean)
                           .join(' ')}
-                        style={{ left: x(a.start), width: w }}
+                        style={{ left: x(a.start), width: w + BORDER_OVERLAP }}
                       >
                         {a.skill && w >= ICON_SIZE + 2 && <SkillIcon code={a.skill} size={ICON_SIZE} />}
                         {ego && (
@@ -268,7 +270,7 @@ export function Timeline({ result, zoom, onEgoTrigger }: Props) {
                         ]
                           .filter(Boolean)
                           .join(' ')}
-                        style={{ left: x(q.from), width: w }}
+                        style={{ left: x(q.from), width: w + BORDER_OVERLAP }}
                       >
                         {w >= QUEUE_ICON_SIZE + 2 && <SkillIcon code={q.skill} size={QUEUE_ICON_SIZE} />}
                       </div>
@@ -278,30 +280,28 @@ export function Timeline({ result, zoom, onEgoTrigger }: Props) {
             </div>
           ))}
 
-          {/* 순서와 별개로 일어나는 추가 공격 (기원 추가 타격, 쉐도우 플래시 검격): 래피드 타임을 일으킨다 */}
-          {result.extraAttacks.length > 0 && (
-            <div className="lane-row">
-              <div className="lane-label">추가 공격</div>
-              <div className="lane extra-lane">
-                {markers}
-                {result.extraAttacks.map((e, i) => (
-                  <div
-                    key={i}
-                    className={[
-                      'extra-hit',
-                      `extra-${e.source === 'sfAlpha' || e.source === 'sfBeta' ? 'flash' : e.source === 'rhinne' ? 'rhinne' : 'ego'}`,
-                      hover && nearExtra(e, hover.t) && 'hovered',
-                    ]
-                      .filter(Boolean)
-                      .join(' ')}
-                    style={{ left: x(e.at) }}
-                  >
-                    <SkillIcon code={e.source} size={EXTRA_ICON_SIZE} />
-                  </div>
-                ))}
-              </div>
+          {/* 순서와 별개로 일어나는 추가타 (기원 추가 타격, 쉐도우 플래시 검격, 에고 웨폰): 래피드 타임을 일으킨다. 항상 그린다 */}
+          <div className="lane-row">
+            <div className="lane-label">추가타</div>
+            <div className="lane extra-lane">
+              {markers}
+              {result.extraAttacks.map((e, i) => (
+                <div
+                  key={i}
+                  className={[
+                    'extra-hit',
+                    `extra-${e.source === 'sfAlpha' || e.source === 'sfBeta' ? 'flash' : e.source === 'rhinne' ? 'rhinne' : 'ego'}`,
+                    hover && nearExtra(e, hover.t) && 'hovered',
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
+                  style={{ left: x(e.at) }}
+                >
+                  <SkillIcon code={e.source} size={EXTRA_ICON_SIZE} />
+                </div>
+              ))}
             </div>
-          )}
+          </div>
 
           {hover && <div className="hover-line" style={{ left: LABEL_WIDTH + x(hover.t) }} />}
         </div>

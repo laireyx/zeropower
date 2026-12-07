@@ -422,7 +422,6 @@ details.panel > summary {
   padding-left: 2px;
   overflow: hidden;
   border: 1px solid var(--c);
-  border-radius: 4px;
   background: var(--c-soft);
 }
 
@@ -909,7 +908,6 @@ details.advanced > summary {
   position: absolute;
   z-index: 2;
   display: flex;
-  border-radius: 4px;
   transform: translateX(-50%);
   pointer-events: none;
 }
