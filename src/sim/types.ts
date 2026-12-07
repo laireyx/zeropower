@@ -1,144 +1,156 @@
-export type Character = 'alpha' | 'beta'
+export type Character = 'alpha' | 'beta';
 
 export type SkillCode =
-  | 'a11' | 'a12' | 'a13'
-  | 'a21' | 'a22'
-  | 'a31' | 'a32' | 'a31w'
-  | 'a41' | 'a42' | 'a43'
-  | 'b11' | 'b12'
-  | 'b21' | 'b22'
-  | 'b31' | 'b32'
-  | 'b41' | 'b42' | 'b43'
-  | 'sr'
+  | 'a11'
+  | 'a12'
+  | 'a13'
+  | 'a21'
+  | 'a22'
+  | 'a31'
+  | 'a32'
+  | 'a31w'
+  | 'a41'
+  | 'a42'
+  | 'a43'
+  | 'b11'
+  | 'b12'
+  | 'b21'
+  | 'b22'
+  | 'b31'
+  | 'b32'
+  | 'b41'
+  | 'b42'
+  | 'b43'
+  | 'sr';
 
 /**
  * HEXA 마스터리 레벨. h1 문 스트라이크 계열, h2 플래시 어썰터 계열, h3 롤링 커브 계열, h4 윈드 커터 계열.
  * 시뮬레이션은 항상 최대 레벨(HEXA_MAX)로 계산한다. 공식 검증용으로만 레벨을 받는다.
  */
 export interface HexaLevels {
-  h1: number
-  h2: number
-  h3: number
-  h4: number
+  h1: number;
+  h2: number;
+  h3: number;
+  h4: number;
 }
 
 export interface Delay {
   /** 다음 스킬이 연계 스킬이 아닐 때 */
-  normal: number
+  normal: number;
   /** 같은 체인의 다음 스킬로 이어질 때 */
-  link?: number
+  link?: number;
 }
 
 export interface SkillDef {
-  code: SkillCode
-  name: string
+  code: SkillCode;
+  name: string;
   /** 타임라인처럼 좁은 곳에 쓰는 이름 */
-  short: string
+  short: string;
   /** 없으면 제로 공용 스킬: 그때의 본체가 쓰고, 태그를 일으키지 않는다 */
-  character?: Character
+  character?: Character;
   /** 게임 내 스킬 ID (아이콘 추출용) */
-  skillId: number
+  skillId: number;
   /** 같은 연계 체인의 다음 스킬 */
-  chainNext?: SkillCode
+  chainNext?: SkillCode;
   /**
    * 같은 스킬을 다른 딜레이로 쓰는 경우의 원래 스킬 (벽 근처 롤링 커브 → 롤링 커브).
    * 재사용 대기시간·래피드 타임·아이콘은 원래 스킬과 같이 본다
    */
-  variantOf?: SkillCode
+  variantOf?: SkillCode;
   /** variantOf인 스킬을 팔레트·아이콘에서 구분하는 표시 (벽) */
-  variantLabel?: string
-  delay: Delay
+  variantLabel?: string;
+  delay: Delay;
   /** 어시스트로 쓰일 때의 딜레이. 없으면 어시스트로 나가지 않는 스킬 */
-  assistDelay?: Delay
+  assistDelay?: Delay;
   /** 본체로 쓰면 상대 캐릭터가 어시스트로 쓰는 스킬. 없으면 어시스트를 부르지 않는다 */
-  triggers?: SkillCode
+  triggers?: SkillCode;
   /** 어시스트로 쓰일 때 피해량 배율 */
-  assistDamageScale?: number
+  assistDamageScale?: number;
   /** 피해량 (%) */
-  damage: (hexa: HexaLevels) => number
+  damage: (hexa: HexaLevels) => number;
   /** 재사용 대기시간 (ms, 감소 적용 전). 없으면 쿨타임 없음 */
-  cooldown?: number
+  cooldown?: number;
   /** false면 래피드 타임으로 이 스킬의 쿨타임이 줄지 않는다 */
-  rapidTime?: false
+  rapidTime?: false;
   /**
    * 후딜 동안 조작불능 (쉐도우 레인). 1태그의 마지막 스킬이면, 시전한 뒤 후딜 도중에 태그 가능 상태가 될 때만
    * 그 순간 태그해서 남은 후딜을 캔슬한다 (쉐레 캔슬). 시전할 때 이미 태그 가능 상태였으면 후딜을 다 채운다.
    */
-  lockout?: true
+  lockout?: true;
 }
 
 export interface SimOptions {
   /** 태그 후 어시스트가 나가는 시간 */
-  assistDuration: number
+  assistDuration: number;
   /** 태그 후 첫 어시스트까지의 딜레이 */
-  firstAssistDelay: number
+  firstAssistDelay: number;
   /** 재사용 대기시간 고정 감소 (초, 모자 잠재능력 등) */
-  cooldownReduction: number
+  cooldownReduction: number;
   /** 재사용 대기시간 % 감소 (메르세데스 유니온, 하이퍼 스킬 등) */
-  cooldownPercent: number
+  cooldownPercent: number;
   /**
    * 초월자 륀느의 기원 버프. 켜면 순서 전체가 버프 지속시간 안이라고 보고,
    * 본체 스킬을 쓸 때마다 래피드 타임이 쓴 스킬까지 포함해 한 번 더 발동한다 (추가 타격의 래피드 타임).
    * 추가 타격의 피해량은 넣지 않는다.
    */
-  rhinne: boolean
+  rhinne: boolean;
 }
 
 export interface SimInput {
   /** 본체가 쓰는 스킬 순서. 캐릭터가 바뀌는 곳에서 태그한다 */
-  sequence: SkillCode[]
-  options: SimOptions
+  sequence: SkillCode[];
+  options: SimOptions;
   /**
    * 첫 태그의 어시스트 캐릭터가 앞 태그 마지막 스킬의 남은 딜레이로 묶여 있는 시각 (ms, 시작 기준).
    * 앞 태그를 시뮬레이션하지 않고 그 영향만 넣을 때 쓴다 (콤보 탐색). 없으면 첫 어시스트 딜레이만 기다린다
    */
-  carryOver?: number
+  carryOver?: number;
 }
 
-export type ActionRole = 'main' | 'assist' | 'wait'
+export type ActionRole = 'main' | 'assist' | 'wait';
 
 export interface TimelineAction {
-  id: number
-  character: Character
-  role: ActionRole
+  id: number;
+  character: Character;
+  role: ActionRole;
   /** 태그 번호: 1태그, 2태그 … (1부터) */
-  cycle: number
+  cycle: number;
   /** wait는 태그 직전 스킬을 가리킬 때만 있음 */
-  skill?: SkillCode
-  label: string
-  start: number
+  skill?: SkillCode;
+  label: string;
+  start: number;
   /** 실제로 동작이 끝난 시각 (연계·캔슬·태그 반영) */
-  end: number
+  end: number;
   /** 원래 딜레이대로라면 끝났을 시각 */
-  naturalEnd: number
+  naturalEnd: number;
   /** 어시스트 큐가 넘쳐서 캔슬됨 */
-  canceled: boolean
+  canceled: boolean;
   /** 태그로 역할이 바뀌면서 동작이 끊김 */
-  cutByTag: boolean
-  damage: number
+  cutByTag: boolean;
+  damage: number;
   /** main: 입력 순서에서의 위치 */
-  seqIndex?: number
+  seqIndex?: number;
   /** main: 쿨타임이 돌지 않아 기다린 시간 (ms). 이 동작의 start 직전 */
-  cooldownWait?: number
+  cooldownWait?: number;
   /** 어시스트를 발동시킨 본체 동작 */
-  triggeredBy?: number
+  triggeredBy?: number;
   /** wait: 이 대기를 만든 태그 직전 본체 동작 */
-  refAction?: number
+  refAction?: number;
 }
 
 /** 큐에 들어갔지만 나가지 못하고 사라진 어시스트 */
 export interface DroppedAssist {
-  cycle: number
-  character: Character
-  skill: SkillCode
-  triggeredBy: number
-  triggeredAt: number
+  cycle: number;
+  character: Character;
+  skill: SkillCode;
+  triggeredBy: number;
+  triggeredAt: number;
   /** 큐에서 꺼내졌을 시각 */
-  wouldStart: number
+  wouldStart: number;
   /** expired: 어시스트 구간 끝 뒤에 나갈 차례라 사라짐, tag: 나가기 전에 태그 */
-  reason: Exclude<QueueOutcome, 'started'>
+  reason: Exclude<QueueOutcome, 'started'>;
   /** 큐에서 사라진 시각 (구간 끝 또는 태그) */
-  at: number
+  at: number;
 }
 
 /**
@@ -147,40 +159,40 @@ export interface DroppedAssist {
  * - expired: 나갈 차례가 어시스트 구간 끝보다 늦어서 구간 끝에 사라짐
  * - tag: 나가기 전에 태그해서 사라짐
  */
-export type QueueOutcome = 'started' | 'expired' | 'tag'
+export type QueueOutcome = 'started' | 'expired' | 'tag';
 
 export interface QueuedAssist {
-  cycle: number
-  character: Character
-  skill: SkillCode
+  cycle: number;
+  character: Character;
+  skill: SkillCode;
   /** 발동시킨 본체 동작 */
-  triggeredBy: number
+  triggeredBy: number;
   /** 큐에 들어간 시각 (발동 시각) */
-  from: number
+  from: number;
   /** 큐에서 나간 시각 */
-  to: number
-  outcome: QueueOutcome
+  to: number;
+  outcome: QueueOutcome;
   /** started: 큐에서 나간 어시스트 동작 */
-  actionId?: number
+  actionId?: number;
 }
 
 export interface CycleResult {
-  cycle: number
-  main: Character
-  assist: Character
+  cycle: number;
+  main: Character;
+  assist: Character;
   /** 이 태그를 시작한 태그 시각 */
-  start: number
+  start: number;
   /** 다음 태그 시각. 마지막 태그는 다음에 태그할 수 있는 시각 */
-  tagOut: number
+  tagOut: number;
   /** 태그 가능 상태가 된 시각: 태그 시각 + 태그 쿨타임 (진행 중인 어시스트로는 밀리지 않는다) */
-  tagAvailable: number
+  tagAvailable: number;
   /** 이 태그에서 어시스트가 발동할 수 있는 마지막 시각 */
-  assistWindowEnd: number
+  assistWindowEnd: number;
   /** 입력 순서에서 이 태그의 첫 스킬 위치 */
-  firstIndex: number
-  skillCount: number
-  lastCast: number
-  mainEnd: number
+  firstIndex: number;
+  skillCount: number;
+  lastCast: number;
+  mainEnd: number;
 }
 
 /**
@@ -190,42 +202,42 @@ export interface CycleResult {
  * - tooLate: 후딜이 끝난 뒤에 태그
  * - notLast: 뒤에 같은 캐릭터 스킬이 이어져 태그하지 않음 (후딜을 다 채움)
  */
-export type LockoutOutcome = 'canceled' | 'tooEarly' | 'tooLate' | 'notLast'
+export type LockoutOutcome = 'canceled' | 'tooEarly' | 'tooLate' | 'notLast';
 
 export interface LockoutCheck {
   /** 그 스킬의 본체 동작 */
-  actionId: number
-  cycle: number
-  character: Character
-  skill: SkillCode
-  cast: number
+  actionId: number;
+  cycle: number;
+  character: Character;
+  skill: SkillCode;
+  cast: number;
   /** 후딜이 끝나는 시각 */
-  delayEnd: number
+  delayEnd: number;
   /**
    * 쉐레 캔슬 판정에 쓰는 태그 가능 시각: 태그 쿨타임이 끝날 때 진행 중인 어시스트가 있으면 그것이 끝난 시각
    * (사용자 결정, 확인 안 됨. 보통 태그는 어시스트 도중에도 태그 쿨타임이 끝나면 된다)
    */
-  tagAvailable: number
+  tagAvailable: number;
   /** tagAvailable을 미룬 어시스트 동작 */
-  blockedBy?: number
+  blockedBy?: number;
   /** 다음 태그 시각. notLast면 없음 */
-  tagAt?: number
-  outcome: LockoutOutcome
+  tagAt?: number;
+  outcome: LockoutOutcome;
 }
 
 export interface SimResult {
-  actions: TimelineAction[]
-  dropped: DroppedAssist[]
+  actions: TimelineAction[];
+  dropped: DroppedAssist[];
   /** 어시스트 큐에 들어가 있던 구간, 들어간 시각 순 */
-  queue: QueuedAssist[]
-  cycles: CycleResult[]
+  queue: QueuedAssist[];
+  cycles: CycleResult[];
   /** 조작불능 후딜 스킬마다 태그 캔슬 판정 */
-  lockouts: LockoutCheck[]
+  lockouts: LockoutCheck[];
   /** 마지막 태그 뒤에 태그할 수 있는 시각 = 이 순서의 길이 */
-  duration: number
-  totalDamage: number
+  duration: number;
+  totalDamage: number;
   /** 초당 피해량 (%/s) */
-  dps: number
+  dps: number;
   /** 타임라인에 그릴 끝 시각 */
-  timelineEnd: number
+  timelineEnd: number;
 }

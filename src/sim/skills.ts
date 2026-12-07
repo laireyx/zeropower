@@ -9,10 +9,10 @@
  * 쉐도우 레인: 계수·쿨타임은 KMS 389 데이터, 후딜은 측정값이 없어 임시 값 4초
  * 자세한 출처는 docs/references.md 참고.
  */
-import type { Character, HexaLevels, SkillCode, SkillDef } from './types.ts'
+import type { Character, HexaLevels, SkillCode, SkillDef } from './types.ts';
 
 /** HEXA 마스터리는 항상 최대 레벨로 계산한다 */
-export const HEXA_MAX: HexaLevels = { h1: 30, h2: 30, h3: 30, h4: 30 }
+export const HEXA_MAX: HexaLevels = { h1: 30, h2: 30, h3: 30, h4: 30 };
 
 /**
  * 래피드 타임: 스킬을 쓸 때마다, 쓴 스킬을 뺀 제로 공격 스킬(알파·베타 모두)의 재사용 대기시간 감소 (ms).
@@ -21,28 +21,35 @@ export const HEXA_MAX: HexaLevels = { h1: 30, h2: 30, h3: 30, h4: 30 }
  * 초월자·5차·일부 6차 스킬은 제외되지만 이 시뮬레이터의 스킬은 모두 대상이다.
  * 최신 값은 5.2초 (maplestory.io KMS 389 데이터의 4초에서 바뀜).
  */
-export const RAPID_TIME = 5200
+export const RAPID_TIME = 5200;
 
 /** 문 스트라이크 계열 (마스터리 1) 최종 배율 */
-const M1 = 2.8
+const M1 = 2.8;
 /** 나머지 계열 최종 배율 */
-const M = 2.2
+const M = 2.2;
 
 const ROLLING_CURVE: SkillDef = {
-  code: 'a31', name: '롤링 커브', short: '롤커', character: 'alpha', skillId: 101111200,
+  code: 'a31',
+  name: '롤링 커브',
+  short: '롤커',
+  character: 'alpha',
+  skillId: 101111200,
   cooldown: 10000,
   chainNext: 'a32',
   delay: { normal: 690, link: 690 },
   assistDelay: { normal: 690 },
   triggers: 'b31',
   // 검기 4타 = 검기 + 추가타 3회(최종 데미지 -70%)
-  damage: ({ h3 }) =>
-    ((370 + 4 * h3) * 11 + (360 + 8 * h3) * 3 + (360 + 8 * h3) * 3 * 0.3 * 3) * M,
-}
+  damage: ({ h3 }) => ((370 + 4 * h3) * 11 + (360 + 8 * h3) * 3 + (360 + 8 * h3) * 3 * 0.3 * 3) * M,
+};
 
 export const SKILLS: Record<SkillCode, SkillDef> = {
   a11: {
-    code: 'a11', name: '문 스트라이크', short: '문', character: 'alpha', skillId: 101001200,
+    code: 'a11',
+    name: '문 스트라이크',
+    short: '문',
+    character: 'alpha',
+    skillId: 101001200,
     chainNext: 'a12',
     delay: { normal: 390, link: 330 },
     assistDelay: { normal: 390, link: 330 },
@@ -50,7 +57,11 @@ export const SKILLS: Record<SkillCode, SkillDef> = {
     damage: ({ h1 }) => (131 + 2 * h1) * 6 * M1,
   },
   a12: {
-    code: 'a12', name: '피어스 쓰러스트', short: '피어스', character: 'alpha', skillId: 101000200,
+    code: 'a12',
+    name: '피어스 쓰러스트',
+    short: '피어스',
+    character: 'alpha',
+    skillId: 101000200,
     chainNext: 'a13',
     delay: { normal: 510, link: 300 },
     assistDelay: { normal: 510 },
@@ -58,13 +69,21 @@ export const SKILLS: Record<SkillCode, SkillDef> = {
     damage: ({ h1 }) => (185 + 3 * h1) * 6 * M1,
   },
   a13: {
-    code: 'a13', name: '쉐도우 스트라이크', short: '쉐도우', character: 'alpha', skillId: 101000201,
+    code: 'a13',
+    name: '쉐도우 스트라이크',
+    short: '쉐도우',
+    character: 'alpha',
+    skillId: 101000201,
     delay: { normal: 270 },
     triggers: 'b11',
     damage: ({ h1 }) => ((211 + 4 * h1) * 8 + (334 + 6 * h1)) * M1,
   },
   a21: {
-    code: 'a21', name: '플래시 어썰터', short: '플래시', character: 'alpha', skillId: 101101200,
+    code: 'a21',
+    name: '플래시 어썰터',
+    short: '플래시',
+    character: 'alpha',
+    skillId: 101101200,
     cooldown: 5000,
     chainNext: 'a22',
     delay: { normal: 480, link: 270 },
@@ -73,7 +92,11 @@ export const SKILLS: Record<SkillCode, SkillDef> = {
     damage: ({ h2 }) => (160 + 3 * h2) * 5 * M,
   },
   a22: {
-    code: 'a22', name: '스핀 커터', short: '스핀', character: 'alpha', skillId: 101100200,
+    code: 'a22',
+    name: '스핀 커터',
+    short: '스핀',
+    character: 'alpha',
+    skillId: 101100200,
     delay: { normal: 270 },
     assistDelay: { normal: 270 },
     triggers: 'b22',
@@ -84,32 +107,44 @@ export const SKILLS: Record<SkillCode, SkillDef> = {
   // 터닝 드라이브가 부르는 어시스트는 그냥 롤링 커브(a31)로 본다
   a31w: {
     ...ROLLING_CURVE,
-    code: 'a31w', name: '롤링 커브 (벽)', short: '롤커(벽)',
+    code: 'a31w',
+    name: '롤링 커브 (벽)',
+    short: '롤커(벽)',
     delay: { normal: 690, link: 600 },
     variantOf: 'a31',
     variantLabel: '벽',
   },
   a32: {
-    code: 'a32', name: '롤링 어썰터', short: '롤썰', character: 'alpha', skillId: 101110202,
+    code: 'a32',
+    name: '롤링 어썰터',
+    short: '롤썰',
+    character: 'alpha',
+    skillId: 101110202,
     delay: { normal: 570 },
     assistDelay: { normal: 90 },
     triggers: 'b31',
-    damage: ({ h3 }) =>
-      ((410 + 4 * h3) * 12 + (330 + 10 * h3) * 4 + (330 + 10 * h3) * 4 * 0.3 * 3) * M,
+    damage: ({ h3 }) => ((410 + 4 * h3) * 12 + (330 + 10 * h3) * 4 + (330 + 10 * h3) * 4 * 0.3 * 3) * M,
   },
   a41: {
-    code: 'a41', name: '윈드 커터', short: '윈커', character: 'alpha', skillId: 101121200,
+    code: 'a41',
+    name: '윈드 커터',
+    short: '윈커',
+    character: 'alpha',
+    skillId: 101121200,
     cooldown: 15000,
     chainNext: 'a42',
     delay: { normal: 510, link: 240 },
     assistDelay: { normal: 510, link: 240 },
     triggers: 'b41',
     // 소용돌이는 툴팁상 6타지만 바로 연계하면 보통 2타만 맞음
-    damage: ({ h1, h4 }) =>
-      ((175 + 3 * h4 + 10 + 2 * h1) * 7 + (115 + 2 * h4 + 10 + h1) * 2 * 2) * M,
+    damage: ({ h1, h4 }) => ((175 + 3 * h4 + 10 + 2 * h1) * 7 + (115 + 2 * h4 + 10 + h1) * 2 * 2) * M,
   },
   a42: {
-    code: 'a42', name: '윈드 스트라이크', short: '윈스', character: 'alpha', skillId: 101120201,
+    code: 'a42',
+    name: '윈드 스트라이크',
+    short: '윈스',
+    character: 'alpha',
+    skillId: 101120201,
     chainNext: 'a43',
     delay: { normal: 510, link: 240 },
     assistDelay: { normal: 510, link: 240 },
@@ -117,18 +152,24 @@ export const SKILLS: Record<SkillCode, SkillDef> = {
     damage: ({ h1, h4 }) => (235 + 4 * h4 + 2 * h1) * 8 * M,
   },
   a43: {
-    code: 'a43', name: '스톰 브레이크', short: '스톰', character: 'alpha', skillId: 101120202,
+    code: 'a43',
+    name: '스톰 브레이크',
+    short: '스톰',
+    character: 'alpha',
+    skillId: 101120202,
     delay: { normal: 270 },
     assistDelay: { normal: 270 },
     triggers: 'b43',
     // 회오리 2타, 전기 4타 기준
     damage: ({ h1, h4 }) =>
-      ((325 + 5 * h4 + 2 * h1) * 10
-        + (325 + 5 * h4 + 2 * h1) * 4 * 2
-        + (210 + 4 * h4 + 2 * h1) * 4) * M,
+      ((325 + 5 * h4 + 2 * h1) * 10 + (325 + 5 * h4 + 2 * h1) * 4 * 2 + (210 + 4 * h4 + 2 * h1) * 4) * M,
   },
   b11: {
-    code: 'b11', name: '어퍼 슬래시', short: '어퍼', character: 'beta', skillId: 101001100,
+    code: 'b11',
+    name: '어퍼 슬래시',
+    short: '어퍼',
+    character: 'beta',
+    skillId: 101001100,
     chainNext: 'b12',
     delay: { normal: 630, link: 390 },
     assistDelay: { normal: 630, link: 270 },
@@ -136,14 +177,22 @@ export const SKILLS: Record<SkillCode, SkillDef> = {
     damage: ({ h1 }) => (217 + 3 * h1) * 6 * M1,
   },
   b12: {
-    code: 'b12', name: '파워 스텀프', short: '파워', character: 'beta', skillId: 101000100,
+    code: 'b12',
+    name: '파워 스텀프',
+    short: '파워',
+    character: 'beta',
+    skillId: 101000100,
     delay: { normal: 390 },
     assistDelay: { normal: 390 },
     triggers: 'a12',
     damage: ({ h1 }) => (342 + 3 * h1) * 9 * 2 * M1,
   },
   b21: {
-    code: 'b21', name: '프론트 슬래시', short: '프론트', character: 'beta', skillId: 101101100,
+    code: 'b21',
+    name: '프론트 슬래시',
+    short: '프론트',
+    character: 'beta',
+    skillId: 101101100,
     cooldown: 5000,
     chainNext: 'b22',
     delay: { normal: 510, link: 450 },
@@ -152,7 +201,11 @@ export const SKILLS: Record<SkillCode, SkillDef> = {
     damage: ({ h2 }) => (226 + 4 * h2) * 6 * M,
   },
   b22: {
-    code: 'b22', name: '스로잉 웨폰', short: '스로잉', character: 'beta', skillId: 101100100,
+    code: 'b22',
+    name: '스로잉 웨폰',
+    short: '스로잉',
+    character: 'beta',
+    skillId: 101100100,
     delay: { normal: 480 },
     assistDelay: { normal: 480 },
     triggers: 'a22',
@@ -161,7 +214,11 @@ export const SKILLS: Record<SkillCode, SkillDef> = {
     damage: ({ h2 }) => (350 + 7 * h2) * 4 * 3 * M,
   },
   b31: {
-    code: 'b31', name: '터닝 드라이브', short: '터닝', character: 'beta', skillId: 101111100,
+    code: 'b31',
+    name: '터닝 드라이브',
+    short: '터닝',
+    character: 'beta',
+    skillId: 101111100,
     cooldown: 10000,
     chainNext: 'b32',
     delay: { normal: 480, link: 360 },
@@ -170,7 +227,11 @@ export const SKILLS: Record<SkillCode, SkillDef> = {
     damage: ({ h3 }) => (285 + 6 * h3) * 6 * M,
   },
   b32: {
-    code: 'b32', name: '휠 윈드', short: '휠', character: 'beta', skillId: 101110101,
+    code: 'b32',
+    name: '휠 윈드',
+    short: '휠',
+    character: 'beta',
+    skillId: 101110101,
     // 키다운 스킬이라 누르는 시간에 따라 딜레이가 달라지지만, 최소값 60으로 고정
     delay: { normal: 60 },
     triggers: 'a32',
@@ -178,7 +239,11 @@ export const SKILLS: Record<SkillCode, SkillDef> = {
     damage: ({ h3 }) => (215 + 5 * h3) * 2 * M,
   },
   b41: {
-    code: 'b41', name: '기가 크래시', short: '기가', character: 'beta', skillId: 101121100,
+    code: 'b41',
+    name: '기가 크래시',
+    short: '기가',
+    character: 'beta',
+    skillId: 101121100,
     cooldown: 15000,
     chainNext: 'b42',
     delay: { normal: 480, link: 240 },
@@ -187,7 +252,11 @@ export const SKILLS: Record<SkillCode, SkillDef> = {
     damage: ({ h1, h4 }) => (240 + 4 * h4 + 2 * h1) * 6 * M,
   },
   b42: {
-    code: 'b42', name: '점핑 크래시', short: '점핑', character: 'beta', skillId: 101120100,
+    code: 'b42',
+    name: '점핑 크래시',
+    short: '점핑',
+    character: 'beta',
+    skillId: 101120100,
     chainNext: 'b43',
     delay: { normal: 330, link: 270 },
     assistDelay: { normal: 330, link: 270 },
@@ -195,19 +264,24 @@ export const SKILLS: Record<SkillCode, SkillDef> = {
     damage: ({ h1, h4 }) => (200 + 4 * h4 + 2 * h1) * 9 * M,
   },
   b43: {
-    code: 'b43', name: '어스 브레이크', short: '어스', character: 'beta', skillId: 101120102,
+    code: 'b43',
+    name: '어스 브레이크',
+    short: '어스',
+    character: 'beta',
+    skillId: 101120102,
     delay: { normal: 360 },
     assistDelay: { normal: 360 },
     triggers: 'a43',
     // 전기 5타 기준
     damage: ({ h1, h4 }) =>
-      ((365 + 6 * h4 + 2 * h1) * 10
-        + (255 + 5 * h4 + 2 * h1) * 10
-        + (335 + 5 * h4 + 2 * h1) * 5) * M,
+      ((365 + 6 * h4 + 2 * h1) * 10 + (255 + 5 * h4 + 2 * h1) * 10 + (335 + 5 * h4 + 2 * h1) * 5) * M,
   },
   sr: {
     // 제로 공용 스킬 (직업 10000): 그때의 본체가 쓴다
-    code: 'sr', name: '쉐도우 레인', short: '쉐레', skillId: 100001283,
+    code: 'sr',
+    name: '쉐도우 레인',
+    short: '쉐레',
+    skillId: 100001283,
     cooldown: 300000,
     // 래피드 타임 적용 여부는 확인 안 됨. 300초 스킬이라 줄지 않는 쪽으로 둔다
     rapidTime: false,
@@ -217,21 +291,21 @@ export const SKILLS: Record<SkillCode, SkillDef> = {
     // KMS 389 데이터: 1600% 14타. 강화 코어 60레벨(최종 피해 +120%)로 다른 스킬과 같은 ×2.2
     damage: () => 1600 * 14 * M,
   },
-}
+};
 
-export const ALL_SKILLS = Object.values(SKILLS)
+export const ALL_SKILLS = Object.values(SKILLS);
 
 /** 버프 스킬 */
-export type BuffCode = 'rhinne'
+export type BuffCode = 'rhinne';
 
 export interface BuffDef {
-  code: BuffCode
-  name: string
-  short: string
+  code: BuffCode;
+  name: string;
+  short: string;
   /** 게임 내 스킬 ID (아이콘) */
-  skillId: number
+  skillId: number;
   /** 버튼 툴팁 */
-  summary: string
+  summary: string;
 }
 
 /**
@@ -248,27 +322,27 @@ export const BUFFS: Record<BuffCode, BuffDef> = {
     skillId: 400001045,
     summary: `스킬을 쓸 때마다 래피드 타임이 쓴 스킬까지 포함해 한 번 더 발동 (모든 스킬 쿨타임 ${RAPID_TIME / 1000}초 감소)\n추가 타격 피해량은 넣지 않음`,
   },
-}
+};
 
 /** 다른 딜레이 버전이면 원래 스킬, 아니면 그대로. 재사용 대기시간은 원래 스킬 기준으로 센다 */
-export const baseSkill = (code: SkillCode): SkillCode => SKILLS[code].variantOf ?? code
+export const baseSkill = (code: SkillCode): SkillCode => SKILLS[code].variantOf ?? code;
 
 /** 스킬 → 그 스킬이 속한 연계 체인의 첫 스킬 (같은 키). 다른 딜레이 버전은 원래 스킬의 체인 */
 export const CHAIN_ROOT = (() => {
-  const root = {} as Record<SkillCode, SkillCode>
-  const followers = new Set(ALL_SKILLS.map((s) => s.chainNext))
+  const root = {} as Record<SkillCode, SkillCode>;
+  const followers = new Set(ALL_SKILLS.map((s) => s.chainNext));
   for (const s of ALL_SKILLS) {
-    if (followers.has(s.code) || s.variantOf) continue
-    for (let code: SkillCode | undefined = s.code; code; code = SKILLS[code].chainNext) root[code] = s.code
+    if (followers.has(s.code) || s.variantOf) continue;
+    for (let code: SkillCode | undefined = s.code; code; code = SKILLS[code].chainNext) root[code] = s.code;
   }
-  for (const s of ALL_SKILLS) if (s.variantOf) root[s.code] = root[s.variantOf]
-  return root
-})()
+  for (const s of ALL_SKILLS) if (s.variantOf) root[s.code] = root[s.variantOf];
+  return root;
+})();
 
 export const CHARACTER_NAME: Record<Character, string> = {
   alpha: '알파',
   beta: '베타',
-}
+};
 
 /**
  * 팔레트 표시용: 그룹(알파, 베타, 공용) → 연계 체인 → 스킬. 체인 하나가 버튼 하나.
@@ -288,23 +362,21 @@ export const PALETTE: SkillCode[][][] = [
     ['b31', 'b32'],
     ['b41', 'b42', 'b43'],
   ],
-  [
-    ['sr'],
-  ],
-]
+  [['sr']],
+];
 
 /**
  * 체인 버튼을 눌렀을 때 넣을 스킬. 게임에서 같은 키를 누를 때처럼, 순서의 마지막 스킬이 이 체인에 있고
  * 다음 연계가 있으면 그 연계, 아니면 체인 첫 스킬. 버튼은 상태를 갖지 않고 순서의 마지막 스킬만 본다.
  */
 export function nextInChain(chain: SkillCode[], last: SkillCode | undefined): SkillCode {
-  const next = last !== undefined && chain.includes(last) ? SKILLS[last].chainNext : undefined
-  return next ?? chain[0]
+  const next = last !== undefined && chain.includes(last) ? SKILLS[last].chainNext : undefined;
+  return next ?? chain[0];
 }
 
 export interface Preset {
-  name: string
-  skills: SkillCode[]
+  name: string;
+  skills: SkillCode[];
 }
 
 /*
@@ -315,12 +387,18 @@ export interface Preset {
 export const PRESETS: Record<Character, Preset[]> = {
   alpha: [
     { name: '윈문윈롤', skills: ['a41', 'a42', 'a43', 'a11', 'a12', 'a13', 'a41', 'a42', 'a43', 'a31', 'a32'] },
-    { name: '윈문윈문쉐', skills: ['a41', 'a42', 'a43', 'a11', 'a12', 'a13', 'a41', 'a42', 'a43', 'a11', 'a12', 'a13', 'sr'] },
+    {
+      name: '윈문윈문쉐',
+      skills: ['a41', 'a42', 'a43', 'a11', 'a12', 'a13', 'a41', 'a42', 'a43', 'a11', 'a12', 'a13', 'sr'],
+    },
   ],
   beta: [
     // 기가 크래시 쿨타임 11.69초 이하(고정 3초 + 3% 이상, 또는 고정 4초)에서 두 번째 기가 크래시가 기다리지 않는다
-    { name: '휠브휠브어', skills: ['b31', 'b32', 'b41', 'b42', 'b43', 'b31', 'b32', 'b41', 'b42', 'b43', 'b11', 'b12'] },
+    {
+      name: '휠브휠브어',
+      skills: ['b31', 'b32', 'b41', 'b42', 'b43', 'b31', 'b32', 'b41', 'b42', 'b43', 'b11', 'b12'],
+    },
     // 기가 크래시를 이어 쓰므로 초월자 륀느의 기원 중이어야 기다리지 않는다 (쉐레 3,030ms 시전, 3,120ms 캔슬)
     { name: '휠브브브쉐', skills: ['b31', 'b32', 'b41', 'b42', 'b43', 'b41', 'b42', 'b43', 'b41', 'b42', 'b43', 'sr'] },
   ],
-}
+};

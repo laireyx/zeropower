@@ -1,9 +1,9 @@
-import { CHARACTER_NAME } from '../sim/skills.ts'
-import type { SimResult } from '../sim/types.ts'
-import { actionName, actionNotes, fmtDamage, fmtInt, noteContext, ROLE_NAME } from './describe.ts'
+import { CHARACTER_NAME } from '../sim/skills.ts';
+import type { SimResult } from '../sim/types.ts';
+import { actionName, actionNotes, fmtDamage, fmtInt, noteContext, ROLE_NAME } from './describe.ts';
 
 export function ActionTable({ result }: { result: SimResult }) {
-  const ctx = noteContext(result)
+  const ctx = noteContext(result);
 
   return (
     <div className="table-scroll">
@@ -25,7 +25,9 @@ export function ActionTable({ result }: { result: SimResult }) {
               <td>{fmtInt(a.start)}</td>
               <td>{fmtInt(a.end)}</td>
               <td>{fmtInt(a.end - a.start)}</td>
-              <td className="text">{CHARACTER_NAME[a.character]} {ROLE_NAME[a.role]}</td>
+              <td className="text">
+                {CHARACTER_NAME[a.character]} {ROLE_NAME[a.role]}
+              </td>
               <td className="text">{actionName(a)}</td>
               <td>{a.role === 'wait' ? '' : `${fmtDamage(a.damage)}%`}</td>
               <td className="text notes">{actionNotes(a, ctx).join(' · ')}</td>
@@ -34,5 +36,5 @@ export function ActionTable({ result }: { result: SimResult }) {
         </tbody>
       </table>
     </div>
-  )
+  );
 }

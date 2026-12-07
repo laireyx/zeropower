@@ -1,86 +1,107 @@
-import { describe, expect, it } from 'vitest'
-import { baseSkill, CHAIN_ROOT, nextInChain, PALETTE, SKILLS } from './skills.ts'
-import type { SkillCode } from './types.ts'
+import { describe, expect, it } from 'vitest';
+import { baseSkill, CHAIN_ROOT, nextInChain, PALETTE, SKILLS } from './skills.ts';
+import type { SkillCode } from './types.ts';
 
 // 디시 제로파워 갤 3718 딜레이 & 계수표 (2026.09.17, 5차·6차 마스터 기준)
 const TABLE: Record<Exclude<SkillCode, 'sr'>, number> = {
-  a11: 3208.8, a12: 4620, a13: 8853.6,
-  a21: 2750, a22: 10461,
-  a31: 19382, a31w: 19382, a32: 24525.6, // 롤링 커브 (벽)은 롤링 커브와 같은 스킬
-  a41: 7051, a42: 7304, a43: 24618,
-  b11: 5157.6, b12: 21772.8,
-  b21: 4567.2, b22: 14784,
-  b31: 6138, b32: 1606,
-  b41: 5544, b42: 7524, b43: 29535,
-}
+  a11: 3208.8,
+  a12: 4620,
+  a13: 8853.6,
+  a21: 2750,
+  a22: 10461,
+  a31: 19382,
+  a31w: 19382,
+  a32: 24525.6, // 롤링 커브 (벽)은 롤링 커브와 같은 스킬
+  a41: 7051,
+  a42: 7304,
+  a43: 24618,
+  b11: 5157.6,
+  b12: 21772.8,
+  b21: 4567.2,
+  b22: 14784,
+  b31: 6138,
+  b32: 1606,
+  b41: 5544,
+  b42: 7524,
+  b43: 29535,
+};
 
-const MAX = { h1: 30, h2: 30, h3: 30, h4: 30 }
+const MAX = { h1: 30, h2: 30, h3: 30, h4: 30 };
 
 describe('피해량', () => {
   it.each(Object.entries(TABLE))('%s는 HEXA 30레벨에서 계수표와 같다', (code, value) => {
-    expect(SKILLS[code as SkillCode].damage(MAX)).toBeCloseTo(value, 6)
-  })
+    expect(SKILLS[code as SkillCode].damage(MAX)).toBeCloseTo(value, 6);
+  });
 
   it('쉐도우 레인은 1600% 14타에 강화 60레벨(×2.2)', () => {
-    expect(SKILLS.sr.damage(MAX)).toBeCloseTo(49280, 6)
-  })
+    expect(SKILLS.sr.damage(MAX)).toBeCloseTo(49280, 6);
+  });
 
   it('스로잉 웨폰 어시스트는 0.6배', () => {
-    const def = SKILLS.b22
-    expect(def.damage(MAX) * def.assistDamageScale!).toBeCloseTo(8870.4, 6)
-  })
+    const def = SKILLS.b22;
+    expect(def.damage(MAX) * def.assistDamageScale!).toBeCloseTo(8870.4, 6);
+  });
 
   it('플래시 어썰터 계열 1레벨 값이 계수표와 같다', () => {
-    const lv1 = { ...MAX, h2: 1 }
-    expect(SKILLS.a21.damage(lv1)).toBeCloseTo(1793, 6)
-    expect(SKILLS.a22.damage(lv1)).toBeCloseTo(6824.4, 6)
-    expect(SKILLS.b21.damage(lv1)).toBeCloseTo(3036, 6)
-    expect(SKILLS.b22.damage(lv1)).toBeCloseTo(9424.8, 6)
-  })
-})
+    const lv1 = { ...MAX, h2: 1 };
+    expect(SKILLS.a21.damage(lv1)).toBeCloseTo(1793, 6);
+    expect(SKILLS.a22.damage(lv1)).toBeCloseTo(6824.4, 6);
+    expect(SKILLS.b21.damage(lv1)).toBeCloseTo(3036, 6);
+    expect(SKILLS.b22.damage(lv1)).toBeCloseTo(9424.8, 6);
+  });
+});
 
 describe('스킬 데이터', () => {
   it('어시스트로 나가는 스킬은 상대 캐릭터 스킬이고 어시스트 딜레이가 있다', () => {
     for (const def of Object.values(SKILLS)) {
-      if (def.triggers === undefined) continue
-      const assist = SKILLS[def.triggers]
-      expect(assist.character).toBeDefined()
-      expect(assist.character).not.toBe(def.character)
-      expect(assist.assistDelay).toBeDefined()
+      if (def.triggers === undefined) continue;
+      const assist = SKILLS[def.triggers];
+      expect(assist.character).toBeDefined();
+      expect(assist.character).not.toBe(def.character);
+      expect(assist.assistDelay).toBeDefined();
     }
     // 공용 스킬(쉐도우 레인)만 어시스트를 부르지 않는다
-    expect(Object.values(SKILLS).filter((s) => !s.triggers).map((s) => s.code)).toEqual(['sr'])
-  })
+    expect(
+      Object.values(SKILLS)
+        .filter((s) => !s.triggers)
+        .map((s) => s.code),
+    ).toEqual(['sr']);
+  });
 
   it('팔레트에 모든 스킬이 있고, 체인 버튼은 첫 스킬로 하나씩이다', () => {
-    const chains = PALETTE.flat()
-    expect(new Set(chains.flat())).toEqual(new Set(Object.keys(SKILLS)))
-    const firsts = chains.map((c) => c[0])
-    expect(new Set(firsts).size).toBe(firsts.length)
+    const chains = PALETTE.flat();
+    expect(new Set(chains.flat())).toEqual(new Set(Object.keys(SKILLS)));
+    const firsts = chains.map((c) => c[0]);
+    expect(new Set(firsts).size).toBe(firsts.length);
     // 롤링 어썰터만 두 체인(롤링 커브, 롤링 커브 (벽))에 있다
-    expect(chains.filter((c) => c.includes('a32')).map((c) => c[0])).toEqual(['a31', 'a31w'])
-  })
+    expect(chains.filter((c) => c.includes('a32')).map((c) => c[0])).toEqual(['a31', 'a31w']);
+  });
 
   it('다른 딜레이 버전은 원래 스킬과 같은 체인으로 본다', () => {
-    expect([CHAIN_ROOT.a31w, CHAIN_ROOT.a32, baseSkill('a31w'), baseSkill('a32')]).toEqual(['a31', 'a31', 'a31', 'a32'])
-    const { a31, a31w } = SKILLS
-    expect([a31w.cooldown, a31w.triggers, a31w.delay.link]).toEqual([a31.cooldown, a31.triggers, 600])
-  })
-})
+    expect([CHAIN_ROOT.a31w, CHAIN_ROOT.a32, baseSkill('a31w'), baseSkill('a32')]).toEqual([
+      'a31',
+      'a31',
+      'a31',
+      'a32',
+    ]);
+    const { a31, a31w } = SKILLS;
+    expect([a31w.cooldown, a31w.triggers, a31w.delay.link]).toEqual([a31.cooldown, a31.triggers, 600]);
+  });
+});
 
 describe('체인 버튼', () => {
   it('마지막 스킬이 같은 체인이면 다음 연계, 아니면 체인 첫 스킬', () => {
-    const mun: SkillCode[] = ['a11', 'a12', 'a13']
-    expect(nextInChain(mun, undefined)).toBe('a11')
-    expect(nextInChain(mun, 'a11')).toBe('a12')
-    expect(nextInChain(mun, 'a12')).toBe('a13')
+    const mun: SkillCode[] = ['a11', 'a12', 'a13'];
+    expect(nextInChain(mun, undefined)).toBe('a11');
+    expect(nextInChain(mun, 'a11')).toBe('a12');
+    expect(nextInChain(mun, 'a12')).toBe('a13');
     // 체인 끝까지 썼으면 처음부터
-    expect(nextInChain(mun, 'a13')).toBe('a11')
+    expect(nextInChain(mun, 'a13')).toBe('a11');
     // 다른 체인 스킬 뒤
-    expect(nextInChain(mun, 'a41')).toBe('a11')
-    expect(nextInChain(['b31', 'b32'], 'b31')).toBe('b32')
+    expect(nextInChain(mun, 'a41')).toBe('a11');
+    expect(nextInChain(['b31', 'b32'], 'b31')).toBe('b32');
     // 롤링 커브 (벽) 버튼: 롤링 커브 뒤에서는 연계가 아니라 롤링 커브 (벽)부터
-    expect(nextInChain(['a31w', 'a32'], 'a31')).toBe('a31w')
-    expect(nextInChain(['a31w', 'a32'], 'a31w')).toBe('a32')
-  })
-})
+    expect(nextInChain(['a31w', 'a32'], 'a31')).toBe('a31w');
+    expect(nextInChain(['a31w', 'a32'], 'a31w')).toBe('a32');
+  });
+});

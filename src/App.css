@@ -363,11 +363,7 @@ details.panel > summary {
   position: relative;
   height: 30px;
   border-bottom: 1px solid var(--border);
-  background-image: repeating-linear-gradient(
-    to right,
-    var(--border) 0 1px,
-    transparent 1px var(--minor)
-  );
+  background-image: repeating-linear-gradient(to right, var(--border) 0 1px, transparent 1px var(--minor));
   background-size: 100% 5px;
   background-repeat: no-repeat;
   background-position: bottom;
@@ -494,7 +490,6 @@ details.panel > summary {
 .block.cut-by-tag {
   border-right: 3px dotted var(--fg);
 }
-
 
 .note {
   margin: 8px 0 0;
@@ -823,7 +818,6 @@ td.notes {
   border-style: dotted;
   background: var(--panel);
 }
-
 
 /* 나가지 못하고 사라진 큐 (구간 끝, 태그) */
 .block.queue-tag,
