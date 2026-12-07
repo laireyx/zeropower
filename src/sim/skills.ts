@@ -9,7 +9,9 @@
  * 쉐도우 레인: 계수·쿨타임은 KMS 389 데이터, 후딜 3,300ms는 사용자 확인 (2026-12-07)
  * 자세한 출처는 docs/references.md 참고.
  */
-import type { Character, HexaLevels, SkillCode, SkillDef } from './types.ts';
+import type { BuffCode, Character, HexaLevels, ShadowFlash, SkillCode, SkillDef } from './types.ts';
+
+export type { BuffCode } from './types.ts';
 
 /** HEXA 마스터리는 항상 최대 레벨로 계산한다 */
 export const HEXA_MAX: HexaLevels = { h1: 30, h2: 30, h3: 30, h4: 30 };
@@ -295,9 +297,6 @@ export const SKILLS: Record<SkillCode, SkillDef> = {
 
 export const ALL_SKILLS = Object.values(SKILLS);
 
-/** 버프 스킬 */
-export type BuffCode = 'rhinne';
-
 export interface BuffDef {
   code: BuffCode;
   name: string;
@@ -307,6 +306,39 @@ export interface BuffDef {
   /** 버튼 툴팁 */
   summary: string;
 }
+
+/**
+ * 쉐도우 플래시 폭파 (KMS 클라이언트 Skill/40001.img, 사용자 확인 2026-12-08):
+ * 폭파 510ms 뒤부터 검격 3회(데이터의 dot / s = 3), 알파는 90ms, 베타는 150ms 간격.
+ * 검격마다 래피드 타임 1회 (기원 추가 타격은 일으키지 않는다). 쉐도우 플래시 자신의 쿨타임은 5차 스킬이라 줄지 않는다.
+ * 피해량 (검격 1회): 알파 (545+20x)% × 15, 베타 (770+30x)% × 12 (30레벨), 쉐도우 플래시 강화 30레벨 최종 데미지 +60%.
+ * 딜 사이클과 별개로 돌게 한다 (사용자 결정): 순서 시작(0ms)에 폭파했다고 보고, 설치는 넣지 않는다.
+ */
+export const SHADOW_FLASH: Record<ShadowFlash, { hits: number[]; damage: number }> = {
+  sfAlpha: { hits: [510, 600, 690], damage: (545 + 20 * 30) * 15 * 1.6 },
+  sfBeta: { hits: [510, 660, 810], damage: (770 + 30 * 30) * 12 * 1.6 },
+};
+
+/**
+ * 에고 웨폰 (KMS 클라이언트 Skill/40001.img, 알파 400011134 / 베타 400011135, 사용자 확인 2026-12-08):
+ * 발동 시각(고른 스킬의 시전 시각)부터 알파는 690ms부터 120ms 간격 9회, 베타는 아래 시각에 6회 공격한다.
+ * 공격마다 래피드 타임 1회. 알파·베타 재발동 대기시간 14초가 따로 돈다 (재사용 대기시간 감소는 적용하지 않음, 확인 안 됨).
+ * 피해량 (공격 1회): 알파 검기 (250+10x)% × 6, 베타 충격 (250+10x)% × 9 (30레벨), 에고 웨폰 강화 30레벨 최종 데미지 +60%.
+ * 피해량은 추가 공격에만 표시하고 합계에 넣지 않는다 (사용자 결정).
+ */
+export const EGO_WEAPON: Record<Character, { hits: number[]; damage: number }> = {
+  alpha: { hits: Array.from({ length: 9 }, (_, i) => 690 + 120 * i), damage: (250 + 10 * 30) * 6 * 1.6 },
+  beta: { hits: [1260, 1440, 1800, 1980, 2580, 2760], damage: (250 + 10 * 30) * 9 * 1.6 },
+};
+export const EGO_COOLDOWN = 14000;
+
+/** 에고 웨폰 버튼 툴팁 (알파·베타 한 버튼) */
+export const EGO_SUMMARY = [
+  '켠 상태에서 타임라인의 스킬(본체·어시스트)을 누르면 그 스킬이 에고 웨폰을 발동시킨 것으로 봄 (다시 누르면 취소)',
+  `알파 스킬은 알파 에고 웨폰(690ms부터 120ms 간격 9회), 베타 스킬은 베타 에고 웨폰(${EGO_WEAPON.beta.hits.join('·')}ms 6회)`,
+  '재발동 대기시간 14초 (알파·베타 따로)',
+  `공격마다 래피드 타임 (모든 스킬 쿨타임 ${RAPID_TIME / 1000}초 감소). 피해량은 추가 공격에만 표시 (합계에 넣지 않음)`,
+].join('\n');
 
 /**
  * 초월자 륀느의 기원 (KMS 389 데이터: 버프 400001045, 추가 타격 400001056)
@@ -322,7 +354,43 @@ export const BUFFS: Record<BuffCode, BuffDef> = {
     skillId: 400001045,
     summary: `스킬을 쓸 때마다 래피드 타임이 쓴 스킬까지 포함해 한 번 더 발동 (모든 스킬 쿨타임 ${RAPID_TIME / 1000}초 감소)\n추가 타격 피해량은 넣지 않음`,
   },
+  sfAlpha: {
+    code: 'sfAlpha',
+    name: '쉐도우 플래시-알파',
+    short: '쉐플α',
+    skillId: 400011098,
+    summary: shadowFlashSummary('sfAlpha'),
+  },
+  sfBeta: {
+    code: 'sfBeta',
+    name: '쉐도우 플래시-베타',
+    short: '쉐플β',
+    skillId: 400011100,
+    summary: shadowFlashSummary('sfBeta'),
+  },
+  egoAlpha: {
+    code: 'egoAlpha',
+    name: '에고 웨폰-알파',
+    short: '에고α',
+    skillId: 400011134,
+    summary: EGO_SUMMARY,
+  },
+  egoBeta: {
+    code: 'egoBeta',
+    name: '에고 웨폰-베타',
+    short: '에고β',
+    skillId: 400011135,
+    summary: EGO_SUMMARY,
+  },
 };
+
+/** 캐릭터의 에고 웨폰 */
+export const EGO_CODE: Record<Character, BuffCode> = { alpha: 'egoAlpha', beta: 'egoBeta' };
+
+function shadowFlashSummary(code: ShadowFlash): string {
+  const hits = SHADOW_FLASH[code].hits.join('·');
+  return `순서와 별개로 시작(0ms)에 폭파: ${hits}ms에 검격, 검격마다 래피드 타임 (모든 스킬 쿨타임 ${RAPID_TIME / 1000}초 감소)\n알파·베타 중 하나만 켤 수 있음. 검격 피해량은 추가 공격에만 표시 (합계에 넣지 않음)`;
+}
 
 /** 다른 딜레이 버전이면 원래 스킬, 아니면 그대로. 재사용 대기시간은 원래 스킬 기준으로 센다 */
 export const baseSkill = (code: SkillCode): SkillCode => SKILLS[code].variantOf ?? code;

@@ -1,7 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, MouseEvent } from 'react';
-import { CHARACTER_NAME, SKILLS } from '../sim/skills.ts';
-import type { ActionRole, QueuedAssist, SimResult, TimelineAction } from '../sim/types.ts';
+import { BUFFS, CHARACTER_NAME, EGO_CODE, SKILLS } from '../sim/skills.ts';
+import type {
+  ActionRole,
+  EgoTrigger,
+  EgoTriggerResult,
+  ExtraAttack,
+  QueuedAssist,
+  SimResult,
+  TimelineAction,
+} from '../sim/types.ts';
 import {
   actionName,
   actionNotes,
@@ -23,6 +31,8 @@ const LANES: { name: string; roles: ActionRole[]; queue?: true }[] = [
 const LABEL_STEPS = [100, 200, 500, 1000];
 const ICON_SIZE = 22;
 const QUEUE_ICON_SIZE = 14;
+/** 추가 공격 줄의 아이콘. 커서가 아이콘 위에 있으면 툴팁에 넣는다 */
+const EXTRA_ICON_SIZE = 18;
 const LABEL_WIDTH = 64;
 /** 배율 1.0일 때 1ms당 픽셀 */
 const BASE_SCALE = 0.32;
@@ -33,7 +43,15 @@ interface Props {
   result: SimResult;
   /** 배율. 1이면 BASE_SCALE */
   zoom: number;
+  /** 에고 웨폰이 켜져 있으면: 본체·어시스트 스킬을 누를 때 그 스킬을 발동 스킬로 넣거나 뺀다 */
+  onEgoTrigger?: (t: EgoTrigger) => void;
 }
+
+const EGO_NOTE: Record<EgoTriggerResult['status'], string> = {
+  fired: '에고 웨폰 발동',
+  cooldown: '에고 웨폰 재발동 대기시간 중이라 발동하지 않음',
+  missing: '',
+};
 
 interface Flag {
   t: number;
@@ -53,7 +71,7 @@ const laneOf = (a: TimelineAction) => LANES.findIndex((l) => l.roles.includes(a.
 const covers = (a: TimelineAction, t: number) => a.start <= t && t < a.end;
 const inQueue = (q: QueuedAssist, t: number) => q.from <= t && t < q.to;
 
-export function Timeline({ result, zoom }: Props) {
+export function Timeline({ result, zoom, onEgoTrigger }: Props) {
   const scale = BASE_SCALE * zoom;
   const [hover, setHover] = useState<Hover | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -114,6 +132,18 @@ export function Timeline({ result, zoom }: Props) {
   const ticks = Array.from({ length: Math.floor(end / labelStep) + 1 }, (_, i) => i * labelStep).filter((t) =>
     flags.every((f) => !near(f.t, t)),
   );
+
+  const nearExtra = (e: ExtraAttack, t: number) => Math.abs(x(e.at) - x(t)) <= EXTRA_ICON_SIZE / 2 + 1;
+
+  // 에고 웨폰을 발동시킨 동작
+  const egoBy = new Map(result.egoTriggers.filter((t) => t.actionId !== undefined).map((t) => [t.actionId!, t]));
+  /** 동작을 에고 웨폰 발동 스킬로 가리키는 값. 본체·어시스트만 */
+  const egoTriggerOf = (a: TimelineAction): EgoTrigger | undefined => {
+    if (a.role === 'main') return { role: 'main', seqIndex: a.seqIndex! };
+    if (a.role !== 'assist' || a.triggeredBy === undefined) return undefined;
+    const by = ctx.byId.get(a.triggeredBy);
+    return by ? { role: 'assist', seqIndex: by.seqIndex! } : undefined;
+  };
 
   const lockoutClass = (a: TimelineAction) => {
     const l = ctx.lockoutBy.get(a.id);
@@ -191,9 +221,13 @@ export function Timeline({ result, zoom }: Props) {
                   .filter((a) => lane.roles.includes(a.role))
                   .map((a) => {
                     const w = Math.max(2, x(a.end - a.start));
+                    const ego = egoBy.get(a.id);
+                    const trigger = onEgoTrigger && egoTriggerOf(a);
+                    const pick = trigger && onEgoTrigger;
                     return (
                       <div
                         key={a.id}
+                        onClick={pick ? () => pick(trigger) : undefined}
                         className={[
                           'block',
                           `role-${a.role}`,
@@ -202,6 +236,8 @@ export function Timeline({ result, zoom }: Props) {
                           a.cutByTag && 'cut-by-tag',
 
                           lockoutClass(a),
+                          trigger && 'ego-pickable',
+                          ego && `ego-${ego.status}`,
                           hover && covers(a, hover.t) && 'hovered',
                         ]
                           .filter(Boolean)
@@ -209,6 +245,11 @@ export function Timeline({ result, zoom }: Props) {
                         style={{ left: x(a.start), width: w }}
                       >
                         {a.skill && w >= ICON_SIZE + 2 && <SkillIcon code={a.skill} size={ICON_SIZE} />}
+                        {ego && (
+                          <span className="ego-badge">
+                            <SkillIcon code={EGO_CODE[ego.character!]} size={12} />
+                          </span>
+                        )}
                       </div>
                     );
                   })}
@@ -237,6 +278,31 @@ export function Timeline({ result, zoom }: Props) {
             </div>
           ))}
 
+          {/* 순서와 별개로 일어나는 추가 공격 (기원 추가 타격, 쉐도우 플래시 검격): 래피드 타임을 일으킨다 */}
+          {result.extraAttacks.length > 0 && (
+            <div className="lane-row">
+              <div className="lane-label">추가 공격</div>
+              <div className="lane extra-lane">
+                {markers}
+                {result.extraAttacks.map((e, i) => (
+                  <div
+                    key={i}
+                    className={[
+                      'extra-hit',
+                      `extra-${e.source === 'sfAlpha' || e.source === 'sfBeta' ? 'flash' : e.source === 'rhinne' ? 'rhinne' : 'ego'}`,
+                      hover && nearExtra(e, hover.t) && 'hovered',
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
+                    style={{ left: x(e.at) }}
+                  >
+                    <SkillIcon code={e.source} size={EXTRA_ICON_SIZE} />
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {hover && <div className="hover-line" style={{ left: LABEL_WIDTH + x(hover.t) }} />}
         </div>
       </div>
@@ -247,6 +313,9 @@ export function Timeline({ result, zoom }: Props) {
             result={result}
             t={hover.t}
             flags={flags.filter((f) => Math.abs(x(f.t) - x(hover.t)) <= FLAG_HOVER_PX)}
+            extras={result.extraAttacks.filter((e) => nearExtra(e, hover.t))}
+            egoBy={egoBy}
+            canPick={(a) => onEgoTrigger !== undefined && egoTriggerOf(a) !== undefined}
             ctx={ctx}
           />
         </div>
@@ -255,8 +324,24 @@ export function Timeline({ result, zoom }: Props) {
   );
 }
 
-/** 커서 시각에 걸친 표시, 쿨타임 대기, 본체·어시스트 동작 */
-function HoverDetails({ result, t, flags, ctx }: { result: SimResult; t: number; flags: Flag[]; ctx: NoteContext }) {
+/** 커서 시각에 걸친 표시, 쿨타임 대기, 본체·어시스트 동작, 추가 공격 */
+function HoverDetails({
+  result,
+  t,
+  flags,
+  extras,
+  egoBy,
+  canPick,
+  ctx,
+}: {
+  result: SimResult;
+  t: number;
+  flags: Flag[];
+  extras: ExtraAttack[];
+  egoBy: Map<number, EgoTriggerResult>;
+  canPick: (a: TimelineAction) => boolean;
+  ctx: NoteContext;
+}) {
   const cycle = result.cycles.find((p) => p.start <= t && t < p.tagOut);
   const gaps = result.actions.filter((a) => a.cooldownWait && a.start - a.cooldownWait <= t && t < a.start);
   const hits = result.actions.filter((a) => covers(a, t)).sort((a, b) => laneOf(a) - laneOf(b));
@@ -303,13 +388,60 @@ function HoverDetails({ result, t, flags, ctx }: { result: SimResult; t: number;
               {n}
             </div>
           ))}
+          {egoBy.has(a.id) && (
+            <div className={egoBy.get(a.id)!.status === 'fired' ? 'tip-note' : 'tip-gap'}>
+              {EGO_NOTE[egoBy.get(a.id)!.status]}
+            </div>
+          )}
+          {canPick(a) && (
+            <div className="tip-note">눌러서 에고 웨폰 발동 스킬로 {egoBy.has(a.id) ? '취소' : '지정'}</div>
+          )}
         </div>
       ))}
       {queued.map((q) => (
         <QueueDetails key={`q${q.triggeredBy}`} q={q} result={result} ctx={ctx} />
       ))}
-      {flags.length + gaps.length + hits.length + queued.length === 0 && <div className="muted">동작 없음</div>}
+      {extras.map((e, i) => (
+        <ExtraDetails key={`x${i}`} e={e} ctx={ctx} />
+      ))}
+      {flags.length + gaps.length + hits.length + queued.length + extras.length === 0 && (
+        <div className="muted">동작 없음</div>
+      )}
     </>
+  );
+}
+
+const seconds = (ms: number) => `${Number((ms / 1000).toFixed(2))}`;
+
+/** 추가 공격: 무엇이 일으켰는지, 래피드 타임으로 줄어든 남은 쿨타임 */
+function ExtraDetails({ e, ctx }: { e: ExtraAttack; ctx: NoteContext }) {
+  const by = e.triggeredBy === undefined ? undefined : ctx.byId.get(e.triggeredBy);
+  const what = e.character ? `공격 ${e.hit}회째` : e.hit !== undefined ? `폭파 검격 ${e.hit}회째` : '추가 타격';
+  const name = BUFFS[e.source].name;
+  return (
+    <div className="tip-action tip-extra">
+      <div className="tip-head">
+        <SkillIcon code={e.source} size={18} />
+        <strong>{name}</strong>
+        <span className="muted">{what}</span>
+      </div>
+      <div>
+        {fmtInt(e.at)}ms
+        {e.damage > 0 && <span className="muted"> · 피해량 {fmtDamage(e.damage)}% (합계에 넣지 않음)</span>}
+      </div>
+      {by && (
+        <div className="tip-note">
+          ← {by.label} {fmtInt(by.start)}ms
+        </div>
+      )}
+      <div>래피드 타임: {e.cooldowns.length === 0 && <span className="muted">돌고 있는 쿨타임 없음</span>}</div>
+      {e.cooldowns.map((c) => (
+        <div key={c.skill} className="tip-head tip-cooldown">
+          <SkillIcon code={c.skill} size={16} />
+          {SKILLS[c.skill].name} {seconds(c.before)} → <b>{seconds(c.after)}</b>초
+        </div>
+      ))}
+    </div>
   );
 }
 

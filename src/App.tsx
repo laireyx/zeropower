@@ -7,8 +7,23 @@ import { SkillSettings } from './components/SkillSettings.tsx';
 import { Timeline } from './components/Timeline.tsx';
 import { DEFAULT_OPTIONS, simulate } from './sim/engine.ts';
 import { CHARACTER_NAME, SKILLS } from './sim/skills.ts';
-import type { SkillCode } from './sim/types.ts';
+import type { EgoTrigger, SkillCode } from './sim/types.ts';
 import './App.css';
+
+/**
+ * 순서가 바뀌면 에고 웨폰을 발동시킨 스킬의 위치를 맞춘다: 뒤에 붙이면 그대로, 하나를 지우면 그 스킬은 빼고 뒤는 당기고,
+ * 그 밖에는 모두 지운다
+ */
+function remapEgoTriggers(triggers: EgoTrigger[], prev: SkillCode[], next: SkillCode[]): EgoTrigger[] {
+  if (prev.every((c, i) => next[i] === c)) return triggers;
+  if (next.length !== prev.length - 1) return [];
+  const removed = prev.findIndex((c, i) => next[i] !== c);
+  return triggers
+    .filter((t) => t.seqIndex !== removed)
+    .map((t) => (t.seqIndex > removed ? { ...t, seqIndex: t.seqIndex - 1 } : t));
+}
+
+const sameTrigger = (a: EgoTrigger, b: EgoTrigger) => a.role === b.role && a.seqIndex === b.seqIndex;
 
 function App() {
   const [sequence, setSequence] = useState<SkillCode[]>([]);
@@ -17,6 +32,19 @@ function App() {
   const [zoom, setZoom] = useState(1);
 
   const result = simulate({ sequence, options });
+
+  const changeSequence = (next: SkillCode[]) => {
+    if (options.egoTriggers?.length) {
+      setOptions({ ...options, egoTriggers: remapEgoTriggers(options.egoTriggers, sequence, next) });
+    }
+    setSequence(next);
+  };
+  /** 에고 웨폰을 켠 상태에서 타임라인의 스킬을 누르면 그 스킬을 발동 스킬로 넣거나 뺀다 */
+  const toggleEgoTrigger = (t: EgoTrigger) => {
+    const cur = options.egoTriggers ?? [];
+    const next = cur.some((c) => sameTrigger(c, t)) ? cur.filter((c) => !sameTrigger(c, t)) : [...cur, t];
+    setOptions({ ...options, egoTriggers: next });
+  };
   const cooldownWaits = result.actions.filter((a) => a.cooldownWait);
 
   return (
@@ -51,10 +79,15 @@ function App() {
       <CycleInput
         sequence={sequence}
         result={result}
-        onChange={setSequence}
+        onChange={changeSequence}
         rhinne={options.rhinne}
         skillOverrides={options.skillOverrides}
         onRhinneChange={(rhinne) => setOptions({ ...options, rhinne })}
+        egoWeapon={options.egoWeapon ?? false}
+        egoCount={result.egoTriggers.filter((t) => t.status === 'fired').length}
+        onEgoWeaponChange={(egoWeapon) => setOptions({ ...options, egoWeapon })}
+        shadowFlash={options.shadowFlash}
+        onShadowFlashChange={(shadowFlash) => setOptions({ ...options, shadowFlash })}
       />
 
       <section className="panel">
@@ -76,7 +109,7 @@ function App() {
             x
           </label>
         </header>
-        <Timeline result={result} zoom={zoom} />
+        <Timeline result={result} zoom={zoom} onEgoTrigger={options.egoWeapon ? toggleEgoTrigger : undefined} />
         {result.lockouts.length > 0 && (
           <ul className="lockout-notes" aria-label="쉐레 캔슬 판정">
             {result.lockouts.map((l) => {

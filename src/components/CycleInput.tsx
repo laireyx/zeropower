@@ -1,7 +1,7 @@
 import { Fragment } from 'react';
-import { BUFFS, nextInChain, PALETTE, PRESETS, SKILLS } from '../sim/skills.ts';
+import { BUFFS, EGO_SUMMARY, nextInChain, PALETTE, PRESETS, SKILLS } from '../sim/skills.ts';
 import { skillDelay } from '../sim/engine.ts';
-import type { SimResult, SkillCode, SkillOverrides } from '../sim/types.ts';
+import type { ShadowFlash, SimResult, SkillCode, SkillOverrides } from '../sim/types.ts';
 import { delayText, fmtInt, lockoutFailed, lockoutOk, lockoutText } from './describe.ts';
 import { SkillIcon } from './SkillIcon.tsx';
 
@@ -12,6 +12,14 @@ interface Props {
   /** 초월자 륀느의 기원 버프 */
   rhinne: boolean;
   onRhinneChange: (on: boolean) => void;
+  /** 에고 웨폰: 켜면 타임라인에서 발동 스킬을 고른다 */
+  egoWeapon: boolean;
+  /** 발동한 에고 웨폰 수 */
+  egoCount: number;
+  onEgoWeaponChange: (on: boolean) => void;
+  /** 쉐도우 플래시 폭파 (알파·베타 중 하나만) */
+  shadowFlash: ShadowFlash | undefined;
+  onShadowFlashChange: (next: ShadowFlash | undefined) => void;
   /** 고급 설정의 스킬 값 (툴팁의 딜레이) */
   skillOverrides?: SkillOverrides;
 }
@@ -38,7 +46,30 @@ function chainTitle(chain: SkillCode[], next: SkillCode, skillOverrides: SkillOv
   return `${lines.join('\n')}${common}${variant}\n누르면 ${SKILLS[next].name} 추가`;
 }
 
-export function CycleInput({ sequence, result, onChange, rhinne, onRhinneChange, skillOverrides }: Props) {
+/** 쉐도우 플래시 버튼: 꺼짐 → 알파 → 베타 → 꺼짐 */
+function nextShadowFlash(cur: ShadowFlash | undefined): ShadowFlash | undefined {
+  return cur === undefined ? 'sfAlpha' : cur === 'sfAlpha' ? 'sfBeta' : undefined;
+}
+
+function shadowFlashTitle(cur: ShadowFlash | undefined): string {
+  const next = nextShadowFlash(cur);
+  const now = cur ? `${BUFFS[cur].name} 켜짐\n${BUFFS[cur].summary}` : '쉐도우 플래시 꺼짐';
+  return `${now}\n눌러서 ${next ? BUFFS[next].name : '끄기'}`;
+}
+
+export function CycleInput({
+  sequence,
+  result,
+  onChange,
+  rhinne,
+  onRhinneChange,
+  egoWeapon,
+  egoCount,
+  onEgoWeaponChange,
+  shadowFlash,
+  onShadowFlashChange,
+  skillOverrides,
+}: Props) {
   const mainBySeq = new Map(result.actions.filter((a) => a.role === 'main').map((a) => [a.seqIndex!, a]));
   const lockoutBy = new Map(result.lockouts.map((l) => [l.actionId, l]));
 
@@ -104,13 +135,38 @@ export function CycleInput({ sequence, result, onChange, rhinne, onRhinneChange,
       <div className="buff-row">
         <button
           type="button"
-          className="buff-toggle"
+          className="icon-button buff-toggle"
           aria-pressed={rhinne}
+          aria-label={BUFFS.rhinne.name}
           onClick={() => onRhinneChange(!rhinne)}
           title={`${BUFFS.rhinne.name} ${rhinne ? '켜짐' : '꺼짐'}\n${BUFFS.rhinne.summary}\n눌러서 ${rhinne ? '끄기' : '켜기'}`}
         >
-          <SkillIcon code="rhinne" size={28} />
-          <span>{BUFFS.rhinne.name}</span>
+          <SkillIcon code="rhinne" />
+        </button>
+        {/* 에고 웨폰: 알파·베타 아이콘을 반씩. 어느 쪽이 나가는지는 고른 스킬의 캐릭터로 정한다 */}
+        <button
+          type="button"
+          className="icon-button buff-toggle"
+          aria-pressed={egoWeapon}
+          aria-label="에고 웨폰"
+          onClick={() => onEgoWeaponChange(!egoWeapon)}
+          title={`에고 웨폰 ${egoWeapon ? `켜짐 (${egoCount > 0 ? `${egoCount}회 발동` : '타임라인에서 스킬 선택'})` : '꺼짐'}\n${EGO_SUMMARY}\n눌러서 ${egoWeapon ? '끄기' : '켜기'}`}
+        >
+          <span className="split-icon" style={{ width: 32, height: 32 }}>
+            <SkillIcon code="egoAlpha" />
+            <SkillIcon code="egoBeta" />
+          </span>
+        </button>
+        {/* 한 버튼으로 누를 때마다 꺼짐 → 알파 → 베타 → 꺼짐 */}
+        <button
+          type="button"
+          className="icon-button buff-toggle"
+          aria-pressed={shadowFlash !== undefined}
+          aria-label={shadowFlash ? BUFFS[shadowFlash].name : '쉐도우 플래시'}
+          onClick={() => onShadowFlashChange(nextShadowFlash(shadowFlash))}
+          title={shadowFlashTitle(shadowFlash)}
+        >
+          <SkillIcon code={shadowFlash ?? 'sfAlpha'} />
         </button>
         <div className="palette-presets">
           {ALL_PRESETS.map((p) => (

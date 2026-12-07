@@ -192,39 +192,11 @@ details.panel > summary {
   margin-top: 10px;
 }
 
-.buff-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 3px 10px 3px 3px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: transparent;
-  color: var(--muted);
-  font-size: 13px;
-}
-
-.buff-toggle:hover {
-  border-color: var(--border-strong);
-}
-
-.buff-toggle .skill-icon,
-.buff-toggle .icon-fallback {
+/* 버프·추가 공격 토글: 팔레트 버튼과 같은 모양. 꺼지면 아이콘이 회색 */
+.buff-toggle:not([aria-pressed='true']) .skill-icon,
+.buff-toggle:not([aria-pressed='true']) .icon-fallback {
   filter: grayscale(1);
   opacity: 0.5;
-}
-
-.buff-toggle[aria-pressed='true'] {
-  border-color: #c9a227;
-  background: #fdf6e0;
-  color: var(--fg);
-  font-weight: 600;
-}
-
-.buff-toggle[aria-pressed='true'] .skill-icon,
-.buff-toggle[aria-pressed='true'] .icon-fallback {
-  filter: none;
-  opacity: 1;
 }
 
 /* 스킬 순서 */
@@ -922,4 +894,98 @@ details.advanced > summary {
 
 .skill-name.beta {
   background: var(--beta-soft);
+}
+
+/* 추가 공격: 어시스트 줄 아래. 위에서부터 쉐도우 플래시 검격, 에고 웨폰, 기원 추가 타격 */
+.lane.extra-lane {
+  height: 68px;
+}
+
+.extra-hit.extra-ego {
+  top: 25px;
+}
+
+.extra-hit {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  border-radius: 4px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.extra-hit.extra-flash {
+  top: 4px;
+}
+
+.extra-hit.extra-rhinne {
+  bottom: 4px;
+}
+
+.extra-hit .skill-icon {
+  border-radius: 3px;
+}
+
+.extra-hit.hovered {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.tip-action.tip-extra {
+  --c: #c9a227;
+}
+
+/* 에고 웨폰: 켜져 있으면 본체·어시스트 스킬을 눌러 발동 스킬을 고른다 */
+/* 아이콘 두 개를 한 칸에 반씩 (에고 웨폰 알파 | 베타) */
+.split-icon {
+  position: relative;
+  display: inline-block;
+  flex: none;
+}
+
+.split-icon > * {
+  position: absolute;
+  inset: 0;
+}
+
+.split-icon > :first-child {
+  clip-path: inset(0 50% 0 0);
+}
+
+.split-icon > :last-child {
+  clip-path: inset(0 0 0 50%);
+}
+
+.block.ego-pickable {
+  cursor: pointer;
+}
+
+.block.ego-pickable:hover {
+  filter: brightness(0.95);
+}
+
+.block.ego-fired {
+  box-shadow: inset 0 0 0 2px #2bb3c0;
+}
+
+.block.ego-cooldown {
+  box-shadow: inset 0 0 0 2px var(--danger);
+}
+
+.block.ego-cooldown .ego-badge {
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+
+.ego-badge {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  display: flex;
+  line-height: 0;
+}
+
+.tip-cooldown {
+  gap: 4px;
+  padding-left: 4px;
 }

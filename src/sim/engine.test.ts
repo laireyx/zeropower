@@ -569,3 +569,118 @@ describe('고급 설정: 스킬 값', () => {
     ]);
   });
 });
+
+describe('추가 공격', () => {
+  it('쉐도우 플래시 검격마다 래피드 타임으로 모든 스킬의 쿨타임을 줄인다 (같은 체인도)', () => {
+    const r = run(['a41', 'a42', 'a43', 'a41'], { shadowFlash: 'sfAlpha' });
+    expect(r.extraAttacks.map((e) => [e.source, e.at, e.hit])).toEqual([
+      ['sfAlpha', 510, 1],
+      ['sfAlpha', 600, 2],
+      ['sfAlpha', 690, 3],
+    ]);
+    // 윈드 커터 15초 쿨타임: 검격 3회로 690ms에 돈다
+    expect(r.extraAttacks[0].cooldowns).toEqual([{ skill: 'a41', before: 14490, after: 9290 }]);
+    expect(pick(r, 'main')[3].start).toBe(750);
+    expect(pick(r, 'main')[3].cooldownWait).toBeUndefined();
+    expect(run(['a41', 'a42', 'a43', 'a41']).actions.find((a) => a.seqIndex === 3)!.start).toBe(15000);
+  });
+
+  it('쿨타임을 기다리는 동안의 검격도 반영해 더 일찍 쓴다', () => {
+    const r = run(['a41', 'a41'], { shadowFlash: 'sfBeta' });
+    const second = pick(r, 'main')[1];
+    expect(second.start).toBe(810);
+    expect(second.cooldownWait).toBe(300);
+  });
+
+  it('검격 피해량은 합계에 넣지 않고, 순서가 끝난 뒤의 검격도 기록한다', () => {
+    const r = run(['a11'], { shadowFlash: 'sfBeta' });
+    expect(r.totalDamage).toBe(run(['a11']).totalDamage);
+    expect(r.extraAttacks.map((e) => e.at)).toEqual([510, 660, 810]);
+    expect(r.extraAttacks[0].damage).toBeCloseTo(1670 * 12 * 1.6);
+  });
+
+  it('기원 추가 타격은 본체 스킬마다 같은 시각에 기록한다', () => {
+    const r = run(['a41', 'a42'], { rhinne: true });
+    const mains = pick(r, 'main');
+    expect(r.extraAttacks.map((e) => [e.source, e.at, e.triggeredBy])).toEqual([
+      ['rhinne', 0, mains[0].id],
+      ['rhinne', 240, mains[1].id],
+    ]);
+    // 기원 래피드 타임은 방금 쓴 스킬도 줄인다
+    expect(r.extraAttacks[0].cooldowns).toEqual([{ skill: 'a41', before: 15000, after: 9800 }]);
+    expect(r.extraAttacks[1].cooldowns).toEqual([{ skill: 'a41', before: 9560, after: 4360 }]);
+  });
+});
+
+describe('에고 웨폰', () => {
+  const egoAt = (r: SimResult) =>
+    r.extraAttacks.filter((e) => e.character !== undefined).map((e) => [e.character, e.at]);
+
+  it('고른 본체 스킬의 시전 시각부터 알파 에고 웨폰이 690ms부터 120ms 간격으로 9회 공격한다', () => {
+    const r = run(['a11', 'a12', 'a13'], {
+      egoWeapon: true,
+      egoTriggers: [{ role: 'main', seqIndex: 1 }],
+    });
+    const pierce = pick(r, 'main')[1];
+    expect(egoAt(r)).toEqual(Array.from({ length: 9 }, (_, i) => ['alpha', pierce.start + 690 + 120 * i]));
+    expect(r.extraAttacks.every((e) => e.triggeredBy === pierce.id)).toBe(true);
+    expect(r.egoTriggers).toEqual([
+      { role: 'main', seqIndex: 1, status: 'fired', actionId: pierce.id, character: 'alpha', at: pierce.start },
+    ]);
+  });
+
+  it('끄면 고른 스킬이 있어도 발동하지 않는다', () => {
+    const r = run(['a11'], { egoWeapon: false, egoTriggers: [{ role: 'main', seqIndex: 0 }] });
+    expect(r.extraAttacks).toEqual([]);
+    expect(r.egoTriggers).toEqual([]);
+  });
+
+  it('어시스트로도 발동하고, 그 캐릭터(베타)의 에고 웨폰이 정해진 시각에 공격한다', () => {
+    const r = run([...WWS, 'b11'], {
+      egoWeapon: true,
+      egoTriggers: [{ role: 'assist', seqIndex: 0 }],
+    });
+    const giga = pick(r, 'assist', 1)[0];
+    expect(giga.skill).toBe('b41');
+    expect(egoAt(r)).toEqual([1260, 1440, 1800, 1980, 2580, 2760].map((d) => ['beta', giga.start + d]));
+  });
+
+  it('어떤 에고 웨폰이 나가는지는 고른 스킬의 캐릭터로 정한다', () => {
+    const r = run(['b41', 'b42', 'b43', 'a41'], {
+      egoWeapon: true,
+      egoTriggers: [
+        { role: 'main', seqIndex: 0 },
+        { role: 'main', seqIndex: 3 },
+      ],
+    });
+    expect(r.egoTriggers.map((t) => [t.seqIndex, t.character, t.status])).toEqual([
+      [0, 'beta', 'fired'],
+      [3, 'alpha', 'fired'],
+    ]);
+    expect(r.extraAttacks.filter((e) => e.source === 'egoBeta')).toHaveLength(6);
+    expect(r.extraAttacks.filter((e) => e.source === 'egoAlpha')).toHaveLength(9);
+  });
+
+  it('같은 캐릭터는 재발동 대기시간 14초 안에 다시 발동하지 않는다 (다른 캐릭터는 따로)', () => {
+    const r = run([...WWS, 'a11', 'b11'], {
+      egoWeapon: true,
+      egoTriggers: [
+        { role: 'main', seqIndex: 0 },
+        { role: 'main', seqIndex: 3 },
+        { role: 'main', seqIndex: 4 },
+      ],
+    });
+    expect(r.egoTriggers.map((t) => t.status)).toEqual(['fired', 'cooldown', 'fired']);
+  });
+
+  it('공격마다 래피드 타임으로 쿨타임을 줄여, 그 뒤 스킬을 더 일찍 쓴다', () => {
+    const r = run([...WWS, 'a41'], {
+      egoWeapon: true,
+      egoTriggers: [{ role: 'main', seqIndex: 0 }],
+    });
+    // 690·810·930ms 공격으로 윈드 커터 쿨타임이 930ms에 돈다
+    expect(pick(r, 'main')[3].start).toBe(930);
+    // 에고 웨폰 피해량은 합계에 넣지 않는다
+    expect(r.totalDamage).toBe(r.actions.reduce((sum, a) => sum + a.damage, 0));
+  });
+});

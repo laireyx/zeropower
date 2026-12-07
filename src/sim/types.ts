@@ -1,5 +1,32 @@
 export type Character = 'alpha' | 'beta';
 
+/** 순서 밖에서 켜는 스킬: 초월자 륀느의 기원, 쉐도우 플래시 (알파·베타), 에고 웨폰 */
+export type BuffCode = 'rhinne' | 'sfAlpha' | 'sfBeta' | 'egoAlpha' | 'egoBeta';
+
+/**
+ * 에고 웨폰을 발동시킨 스킬. 순서의 위치로 가리킨다:
+ * main은 seqIndex번째 본체 스킬, assist는 seqIndex번째 본체 스킬이 부른 어시스트
+ */
+export interface EgoTrigger {
+  role: 'main' | 'assist';
+  seqIndex: number;
+}
+
+/**
+ * 에고 웨폰 발동 판정.
+ * - fired: 발동 / cooldown: 같은 캐릭터 에고 웨폰의 재발동 대기시간(14초) 중이라 발동하지 않음
+ * - missing: 그 동작이 없음 (어시스트가 나가지 못함 등)
+ */
+export interface EgoTriggerResult extends EgoTrigger {
+  status: 'fired' | 'cooldown' | 'missing';
+  actionId?: number;
+  character?: Character;
+  at?: number;
+}
+
+/** 쉐도우 플래시 폭파: 순서와 별개로 시작(0ms)에 폭파했다고 보고, 검격이 래피드 타임을 일으킨다 */
+export type ShadowFlash = 'sfAlpha' | 'sfBeta';
+
 export type SkillCode =
   | 'a11'
   | 'a12'
@@ -107,6 +134,12 @@ export interface SimOptions {
    * 추가 타격의 피해량은 넣지 않는다.
    */
   rhinne: boolean;
+  /** 쉐도우 플래시 폭파 (알파·베타 중 하나만). 없으면 꺼짐 */
+  shadowFlash?: ShadowFlash;
+  /** 에고 웨폰. 켜져 있을 때만 egoTriggers의 스킬이 그 스킬 캐릭터의 에고 웨폰을 발동시킨다 */
+  egoWeapon?: boolean;
+  /** 에고 웨폰을 발동시킨 스킬 (타임라인에서 고른다) */
+  egoTriggers?: EgoTrigger[];
   /** 고급 설정: 스킬별 딜레이·피해량. 없으면 모두 스킬 데이터의 값 */
   skillOverrides?: SkillOverrides;
 }
@@ -242,12 +275,38 @@ export interface LockoutCheck {
   outcome: LockoutOutcome;
 }
 
+/** 래피드 타임 한 번으로 줄어든 스킬의 남은 재사용 대기시간 (ms) */
+export interface CooldownChange {
+  skill: SkillCode;
+  before: number;
+  after: number;
+}
+
+/** 순서와 별개로 일어나는 추가 공격 (기원 추가 타격, 쉐도우 플래시 폭파 검격). 모두 래피드 타임을 일으킨다 */
+export interface ExtraAttack {
+  source: BuffCode;
+  /** 에고 웨폰: 알파·베타 */
+  character?: Character;
+  at: number;
+  /** 몇 번째 공격 (쉐도우 플래시 검격, 에고 웨폰, 1부터) */
+  hit?: number;
+  /** 기원 추가 타격·에고 웨폰을 일으킨 동작 */
+  triggeredBy?: number;
+  /** 피해량 (%). 순서의 피해량 합계에는 넣지 않는다. 기원 추가 타격은 0 */
+  damage: number;
+  cooldowns: CooldownChange[];
+}
+
 export interface SimResult {
   actions: TimelineAction[];
   dropped: DroppedAssist[];
   /** 어시스트 큐에 들어가 있던 구간, 들어간 시각 순 */
   queue: QueuedAssist[];
   cycles: CycleResult[];
+  /** 추가 공격, 시각 순 */
+  extraAttacks: ExtraAttack[];
+  /** 에고 웨폰을 켰을 때, 고른 스킬마다 발동 판정 */
+  egoTriggers: EgoTriggerResult[];
   /** 조작불능 후딜 스킬마다 태그 캔슬 판정 */
   lockouts: LockoutCheck[];
   /** 마지막 태그 뒤에 태그할 수 있는 시각 = 이 순서의 길이 */

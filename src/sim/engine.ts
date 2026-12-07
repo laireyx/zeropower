@@ -38,10 +38,32 @@
  *   나가기 전에 태그하면 사라진다. 예외: 기원 중 윈윈스 ×4의 마지막 어스 브레이크는 3,000ms 차례인데도 실측에서
  *   나가지 않지만 특수한 예외로 보고 넣지 않는다 (사용자 결정).
  * - 어시스트 딜레이: 다음 어시스트가 같은 체인의 다음 스킬이면 연계 딜레이 뒤에 이어서 나간다.
+ * - 쉐도우 플래시 (shadowFlash, 알파·베타 중 하나): 딜 사이클과 별개로, 순서 시작(0ms)에 폭파했다고 본다.
+ *   폭파 검격(SHADOW_FLASH의 시각)마다 래피드 타임이 한 번 발동해 모든 스킬의 남은 쿨타임을 RAPID_TIME만큼 줄인다.
+ *   검격은 태그와 상관없이 일어나고, 기원 추가 타격은 일으키지 않는다. 피해량은 합계에 넣지 않는다.
+ * - 에고 웨폰 (egoWeapon, egoTriggers): 타임라인에서 고른 스킬(본체·어시스트)이 그 시전 시각에 그 캐릭터의 에고 웨폰을 발동시킨다.
+ *   공격(EGO_WEAPON의 시각)마다 래피드 타임 1회. 같은 캐릭터 에고 웨폰은 재발동 대기시간(14초) 안에 다시 발동하지 않는다.
+ *   공격이 쿨타임을 줄여 뒤 스킬·어시스트 시각이 바뀔 수 있으므로, 공격 시각이 더 바뀌지 않을 때까지 다시 시뮬레이션한다.
+ * - 추가 공격 (extraAttacks): 기원 추가 타격, 쉐도우 플래시 검격, 에고 웨폰 공격을 줄어든 쿨타임과 함께 기록한다.
  */
-import { baseSkill, CHAIN_ROOT, HEXA_MAX, RAPID_TIME, SKILLS } from './skills.ts';
+import {
+  baseSkill,
+  CHAIN_ROOT,
+  EGO_CODE,
+  EGO_COOLDOWN,
+  EGO_WEAPON,
+  HEXA_MAX,
+  RAPID_TIME,
+  SHADOW_FLASH,
+  SKILLS,
+} from './skills.ts';
 import type {
+  BuffCode,
   Character,
+  EgoTrigger,
+  EgoTriggerResult,
+  CooldownChange,
+  ExtraAttack,
   DroppedAssist,
   LockoutCheck,
   LockoutOutcome,
@@ -121,12 +143,18 @@ export function reducedCooldown(base: number, o: Pick<SimOptions, 'cooldownReduc
  * readyTime으로 읽는다).
  * 래피드 타임으로 다른 체인 스킬의 남은 쿨타임을 줄이고, 쓴 스킬의 쿨타임을 시작한다.
  * 초월자 륀느의 기원 중이면 래피드 타임이 쓴 스킬까지 포함해 모든 스킬을 한 번 더 줄인다.
+ * 기원 추가 타격이 줄인 쿨타임을 돌려준다 (기원이 꺼져 있으면 undefined).
  */
-export function applySkillUse(readyAt: Map<SkillCode, number>, code: SkillCode, at: number, o: SimOptions) {
+export function applySkillUse(
+  readyAt: Map<SkillCode, number>,
+  code: SkillCode,
+  at: number,
+  o: SimOptions,
+): CooldownChange[] | undefined {
   rapidTime(readyAt, at, (other) => CHAIN_ROOT[other] !== CHAIN_ROOT[code]);
   const cd = cooldownOf(code, o);
   if (cd > 0) readyAt.set(baseSkill(code), at + cd);
-  if (o.rhinne) rapidTime(readyAt, at, () => true);
+  return o.rhinne ? rapidTime(readyAt, at, () => true) : undefined;
 }
 
 /** code의 쿨타임이 끝나는 시각 (쿨타임이 돌고 있지 않으면 0) */
@@ -134,13 +162,21 @@ export function readyTime(readyAt: Map<SkillCode, number>, code: SkillCode): num
   return readyAt.get(baseSkill(code)) ?? 0;
 }
 
-/** 래피드 타임 한 번: applies인 스킬의 남은 쿨타임을 RAPID_TIME만큼 줄인다 */
-function rapidTime(readyAt: Map<SkillCode, number>, at: number, applies: (code: SkillCode) => boolean) {
+/** 래피드 타임 한 번: applies인 스킬의 남은 쿨타임을 RAPID_TIME만큼 줄인다. 줄어든 스킬을 돌려준다 */
+function rapidTime(
+  readyAt: Map<SkillCode, number>,
+  at: number,
+  applies: (code: SkillCode) => boolean,
+): CooldownChange[] {
+  const changes: CooldownChange[] = [];
   for (const [code, until] of readyAt) {
     if (until > at && SKILLS[code].rapidTime !== false && applies(code)) {
-      readyAt.set(code, Math.max(at, until - RAPID_TIME));
+      const next = Math.max(at, until - RAPID_TIME);
+      readyAt.set(code, next);
+      changes.push({ skill: code, before: until - at, after: next - at });
     }
   }
+  return changes;
 }
 
 /** 감소를 적용한 스킬의 재사용 대기시간 (ms). 쿨타임이 없으면 0 */
@@ -214,7 +250,103 @@ interface Pending {
   by: number;
 }
 
-export function simulate({ sequence, options: o, carryOver }: SimInput): SimResult {
+/** 순서와 별개로 정해진 시각에 일어나 래피드 타임을 일으키는 공격 (쉐도우 플래시 검격, 에고 웨폰) */
+interface ScheduledHit {
+  at: number;
+  source: BuffCode;
+  character?: Character;
+  hit: number;
+  damage: number;
+  /** 에고 웨폰을 발동시킨 스킬 */
+  trigger?: EgoTrigger;
+}
+
+/** 에고 웨폰 공격 시각이 더 바뀌지 않을 때까지 다시 도는 최대 횟수 */
+const EGO_PASSES = 8;
+
+export function simulate(input: SimInput): SimResult {
+  const o = input.options;
+  const triggers = o.egoWeapon ? (o.egoTriggers ?? []) : [];
+  let ego: ScheduledHit[] = [];
+  let pass = run(input, ego);
+  if (triggers.length === 0) return pass.result;
+  let judged = judgeEgo(pass.result, triggers);
+  for (let i = 0; i < EGO_PASSES; i++) {
+    const next = egoHits(judged);
+    const same =
+      next.length === ego.length && next.every((h, j) => h.at === ego[j].at && h.character === ego[j].character);
+    if (same) break;
+    ego = next;
+    pass = run(input, ego);
+    judged = judgeEgo(pass.result, triggers);
+  }
+  // 에고 웨폰 공격에 발동시킨 동작을 붙인다
+  const key = (t: EgoTrigger) => `${t.role}${t.seqIndex}`;
+  const actionOf = new Map(judged.map((j) => [key(j), j.actionId]));
+  for (const [e, t] of pass.triggerOf) {
+    const id = actionOf.get(key(t));
+    if (id !== undefined) e.triggeredBy = id;
+  }
+  return { ...pass.result, egoTriggers: judged };
+}
+
+/**
+ * 고른 스킬마다 동작을 찾고, 시각 순으로 캐릭터별 재발동 대기시간을 따져 발동 여부를 정한다.
+ * 어떤 에고 웨폰이 나가는지는 그 스킬의 캐릭터로 정한다 (알파 스킬은 알파 에고 웨폰)
+ */
+function judgeEgo(r: SimResult, triggers: EgoTrigger[]): EgoTriggerResult[] {
+  const mains = r.actions.filter((a) => a.role === 'main');
+  const seqOf = new Map(mains.map((a) => [a.id, a.seqIndex!]));
+  const mainBySeq = new Map(mains.map((a) => [a.seqIndex!, a]));
+  const assistBySeq = new Map(
+    r.actions
+      .filter((a) => a.role === 'assist' && a.triggeredBy !== undefined)
+      .map((a) => [seqOf.get(a.triggeredBy!)!, a]),
+  );
+  const found = triggers.map((t) => ({ t, a: (t.role === 'main' ? mainBySeq : assistBySeq).get(t.seqIndex) }));
+  const lastFired = new Map<Character, number>();
+  const status = new Map<EgoTrigger, EgoTriggerResult['status']>();
+  for (const { t, a } of [...found].sort((x, y) => (x.a?.start ?? Infinity) - (y.a?.start ?? Infinity))) {
+    if (!a) {
+      status.set(t, 'missing');
+      continue;
+    }
+    const last = lastFired.get(a.character);
+    if (last !== undefined && a.start < last + EGO_COOLDOWN) {
+      status.set(t, 'cooldown');
+      continue;
+    }
+    lastFired.set(a.character, a.start);
+    status.set(t, 'fired');
+  }
+  return found.map(({ t, a }) => ({
+    ...t,
+    status: status.get(t)!,
+    ...(a ? { actionId: a.id, character: a.character, at: a.start } : {}),
+  }));
+}
+
+function egoHits(judged: EgoTriggerResult[]): ScheduledHit[] {
+  return judged
+    .filter((j) => j.status === 'fired')
+    .flatMap((j) =>
+      EGO_WEAPON[j.character!].hits.map((d, i) => ({
+        at: j.at! + d,
+        source: EGO_CODE[j.character!],
+        character: j.character,
+        hit: i + 1,
+        damage: EGO_WEAPON[j.character!].damage,
+        trigger: { role: j.role, seqIndex: j.seqIndex },
+      })),
+    )
+    .sort((a, b) => a.at - b.at);
+}
+
+/** 시뮬레이션 한 번. scheduled: 에고 웨폰 공격 (쉐도우 플래시 검격은 설정에서 더한다) */
+function run(
+  { sequence, options: o, carryOver }: SimInput,
+  scheduled: ScheduledHit[],
+): { result: SimResult; triggerOf: Map<ExtraAttack, EgoTrigger> } {
   const actions: TimelineAction[] = [];
   const dropped: DroppedAssist[] = [];
   const lockouts: LockoutCheck[] = [];
@@ -229,6 +361,48 @@ export function simulate({ sequence, options: o, carryOver }: SimInput): SimResu
 
   // 쿨타임이 끝나는 시각
   const readyAt = new Map<SkillCode, number>();
+
+  // 순서와 별개인 추가 공격. 정해진 시각의 공격은 시각 순으로, 본체 스킬을 정하기 전에 그 시각까지 일으킨다
+  const extraAttacks: ExtraAttack[] = [];
+  const triggerOf = new Map<ExtraAttack, EgoTrigger>();
+  const flash = o.shadowFlash;
+  const hits: ScheduledHit[] = [
+    ...(flash
+      ? SHADOW_FLASH[flash].hits.map((at, i) => ({ at, source: flash, hit: i + 1, damage: SHADOW_FLASH[flash].damage }))
+      : []),
+    ...scheduled,
+  ].sort((a, b) => a.at - b.at);
+  let nextHit = 0;
+  const fireHitsUpTo = (t: number) => {
+    for (; nextHit < hits.length && hits[nextHit].at <= t; nextHit++) {
+      const h = hits[nextHit];
+      const e: ExtraAttack = {
+        source: h.source,
+        ...(h.character ? { character: h.character } : {}),
+        at: h.at,
+        hit: h.hit,
+        damage: h.damage,
+        cooldowns: rapidTime(readyAt, h.at, () => true),
+      };
+      extraAttacks.push(e);
+      if (h.trigger) triggerOf.set(e, h.trigger);
+    }
+  };
+  /** earliest 이후 code를 쓸 수 있는 가장 이른 시각. 그 사이의 검격이 쿨타임을 줄이면 더 일찍 쓴다 */
+  const castTime = (code: SkillCode, earliest: number) => {
+    let t = earliest;
+    for (;;) {
+      fireHitsUpTo(t);
+      const ready = readyTime(readyAt, code);
+      if (ready <= t) return t;
+      const hit = hits[nextHit]?.at;
+      if (hit === undefined || hit >= ready) {
+        fireHitsUpTo(ready);
+        return ready;
+      }
+      t = hit;
+    }
+  };
 
   /**
    * 1태그 p의 어시스트를 태그 시각과 상관없이 돌린다.
@@ -404,7 +578,7 @@ export function simulate({ sequence, options: o, carryOver }: SimInput): SimResu
     let earliest = prev ? prev.tagReady : 0;
     for (; i < sequence.length && characters[i] === main; i++) {
       const code = sequence[i];
-      const start = Math.max(earliest, readyTime(readyAt, code));
+      const start = castTime(code, earliest);
       const d = mainDelay(code, sequence[i + 1], o);
       const action = make({
         character: main,
@@ -421,7 +595,9 @@ export function simulate({ sequence, options: o, carryOver }: SimInput): SimResu
       });
       list.push(action);
       actions.push(action);
-      applySkillUse(readyAt, code, start, o);
+      const rhinne = applySkillUse(readyAt, code, start, o);
+      if (rhinne)
+        extraAttacks.push({ source: 'rhinne', at: start, triggeredBy: action.id, damage: 0, cooldowns: rhinne });
       earliest = start + d;
     }
     const start = list[0].start;
@@ -465,6 +641,9 @@ export function simulate({ sequence, options: o, carryOver }: SimInput): SimResu
   }
   const lastCycle = cycles.at(-1);
   if (lastCycle) closeCycle(lastCycle, lastCycle.tagReady, true);
+  // 순서가 끝난 뒤의 검격도 기록한다
+  fireHitsUpTo(Infinity);
+  extraAttacks.sort((a, b) => a.at - b.at);
 
   actions.sort((a, b) => a.start - b.start || a.id - b.id);
   dropped.sort((a, b) => a.triggeredAt - b.triggeredAt);
@@ -520,15 +699,18 @@ export function simulate({ sequence, options: o, carryOver }: SimInput): SimResu
   const duration = cycles.at(-1)?.tagOut ?? 0;
   const totalDamage = actions.reduce((acc, a) => acc + a.damage, 0);
 
-  return {
+  const result: SimResult = {
     actions,
     dropped,
     queue,
     cycles: cycleResults,
     lockouts,
+    extraAttacks,
     duration,
     totalDamage,
     dps: duration > 0 ? (totalDamage / duration) * 1000 : 0,
-    timelineEnd: Math.max(duration, ...actions.map((a) => a.end)),
+    timelineEnd: Math.max(duration, ...actions.map((a) => a.end), ...extraAttacks.map((e) => e.at)),
+    egoTriggers: [],
   };
+  return { result, triggerOf };
 }
