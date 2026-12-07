@@ -182,8 +182,10 @@ describe('태그 직전 스킬', () => {
   });
 
   it('세 번째 태그의 첫 어시스트는 두 번째 태그 마지막 스킬을 기다린다', () => {
-    // 베타 마지막 파워 스텀프: 6150 시전, 6540 종료. 다음 태그는 태그 가능 6240
-    const r = run(['a31', ...WHEEL, 'b11', 'b12', 'a31']);
+    // 베타 마지막 파워 스텀프: 6150 시전, 6540 종료. 다음 태그는 태그 가능 6240.
+    // 어시스트 가능 시간 3,000ms 기준: 기본값(3,060ms)이면 파워 스텀프(2태그 시작 + 3,030)가 피어스 어시스트(6150–6660)를
+    // 불러 태그가 6660으로 밀리고, 첫 어시스트를 기다리는 모양이 안 나온다
+    const r = run(['a31', ...WHEEL, 'b11', 'b12', 'a31'], { assistDuration: 3000 });
     expect(r.cycles[2].start).toBe(6240);
     expect(pick(r, 'assist', 3)[0].start).toBe(6540);
   });
@@ -334,11 +336,11 @@ describe('쉐도우 레인', () => {
     ]);
   });
 
-  it('어시스트를 부르지 않고, 후딜은 4초다 (측정값이 없어 임시 값)', () => {
+  it('어시스트를 부르지 않고, 후딜은 3,300ms다 (사용자 확인)', () => {
     // 문 스트라이크가 부른 어퍼 슬래시뿐
     expect(pick(run(['a11', 'sr', 'a11']), 'assist').map((a) => a.skill)).toEqual(['b11']);
     const r = run(['sr', 'a11']);
-    expect(pick(r, 'main')[1].start).toBe(4000);
+    expect(pick(r, 'main')[1].start).toBe(3300);
   });
 
   it('쉐레 캔슬: 시전 뒤 후딜 도중에 태그 가능 상태가 되면 그 순간 태그한다 (기원 중 윈윈스 ×4 → 쉐레)', () => {
@@ -355,7 +357,7 @@ describe('쉐도우 레인', () => {
         character: 'alpha',
         skill: 'sr',
         cast: 3000,
-        delayEnd: 7000,
+        delayEnd: 6300,
         tagAvailable: 3360,
         blockedBy: blocker.id,
         tagAt: 3360,
@@ -378,10 +380,11 @@ describe('쉐도우 레인', () => {
   });
 
   it('구간 끝 뒤 차례인 어스 브레이크는 나가지 않고, 점핑 크래시로 쉐레가 캔슬된다 (사용자 확인: 기원 중 윈윈문윈 → 쉐레)', () => {
-    // 마지막 스톰 브레이크(2880)의 어스 브레이크는 점핑 크래시 연계로 3150 차례라 구간 끝 3000에 사라진다.
+    // 마지막 스톰 브레이크(2880)의 어스 브레이크는 점핑 크래시 연계로 3150 차례라 구간 끝 3060에 사라진다.
+    // (사용자 확인은 구간 끝 3,000ms 기준. 3,060ms로도 나가지 않는 것은 같다)
     // 태그 쿨타임(3120)에 점핑 크래시(2880–3210)가 진행 중이라 쉐레(3150) 캔슬의 태그 가능 상태는 3210
     const r = run([...WWS, ...WWS, 'a11', 'a12', 'a13', ...WWS, 'sr', 'b11'], { rhinne: true });
-    expect(r.dropped[0]).toMatchObject({ cycle: 1, skill: 'b43', wouldStart: 3150, reason: 'expired', at: 3000 });
+    expect(r.dropped[0]).toMatchObject({ cycle: 1, skill: 'b43', wouldStart: 3150, reason: 'expired', at: 3060 });
     expect(pick(r, 'assist', 1).some((a) => a.start > 3000)).toBe(false);
     const jump = r.actions.find((a) => a.id === r.lockouts[0].blockedBy)!;
     expect([jump.skill, jump.start, jump.end]).toEqual(['b42', 2880, 3210]);
@@ -389,11 +392,12 @@ describe('쉐도우 레인', () => {
   });
 
   it('남은 후딜은 다음 태그 어시스트 줄의 대기로 이어진다', () => {
+    // 윈문윈문 → 쉐레(3300, 후딜 6600까지) → 어퍼: 3390에 태그한다.
     // 베타가 스킬 하나만 쓰면 큐가 넘치지 않아 알파 어시스트가 나가지 못한다.
-    // 남은 후딜 대기는 어시스트가 아니라 태그 가능 상태를 미루지 않고, 6480(3360 + 3120) 태그로 끊긴다
-    const r = run([...WWS, ...WWS, ...WWS, ...WWS, 'sr', 'b11'], { rhinne: true });
+    // 남은 후딜 대기는 어시스트가 아니라 태그 가능 상태를 미루지 않고, 6510(3390 + 3120) 태그로 끊긴다
+    const r = run([...WWS, 'a11', 'a12', 'a13', ...WWS, 'a11', 'a12', 'a13', 'sr', 'b11']);
     const wait = pick(r, 'wait', 2)[0];
-    expect([wait.skill, wait.start, wait.end, wait.naturalEnd, wait.cutByTag]).toEqual(['sr', 3360, 6480, 7000, true]);
+    expect([wait.skill, wait.start, wait.end, wait.naturalEnd, wait.cutByTag]).toEqual(['sr', 3390, 6510, 6600, true]);
     expect(pick(r, 'assist', 2)).toEqual([]);
     // 큐가 넘치면 캔슬된다: 휠브휠스 → 쉐레(2640)는 태그 쿨타임 3120에 캔슬
     const wheel = run([...WHEEL, 'sr', 'a11', 'a12', 'a13']);
@@ -407,27 +411,27 @@ describe('쉐도우 레인', () => {
     const r = run([...WHEEL, 'b11', 'sr', 'a11']);
     expect(r.lockouts[0]).toMatchObject({
       cast: 3270,
-      delayEnd: 7270,
+      delayEnd: 6570,
       tagAvailable: 3120,
-      tagAt: 7270,
+      tagAt: 6570,
       outcome: 'tooEarly',
     });
-    expect(r.cycles[1].start).toBe(7270);
+    expect(r.cycles[1].start).toBe(6570);
   });
 
   it('후딜이 먼저 끝나면 tooLate, 뒤에 같은 캐릭터 스킬이 이어지면 notLast', () => {
-    // 두 번째 윈드 커터는 15000에 나가 그때 태그. 휠 윈드 → 쉐레 15060 (후딜 19060까지), 태그 가능 18120.
+    // 두 번째 윈드 커터는 15000에 나가 그때 태그. 휠 윈드 → 쉐레 15060 (후딜 18360까지), 태그 가능 18120.
     // 다음 태그의 윈드 커터는 휠 윈드·쉐레의 래피드 타임을 받아도 19600에야 돌아서, 후딜이 먼저 끝난다
     const late = run(['a41', 'a41', 'b32', 'sr', 'a41']);
     expect(late.lockouts[0]).toMatchObject({
       cast: 15060,
-      delayEnd: 19060,
+      delayEnd: 18360,
       tagAvailable: 18120,
       tagAt: 19600,
       outcome: 'tooLate',
     });
     const notLast = run(['sr', 'a11', 'b11']);
-    expect(notLast.lockouts[0]).toMatchObject({ cast: 0, delayEnd: 4000, outcome: 'notLast' });
+    expect(notLast.lockouts[0]).toMatchObject({ cast: 0, delayEnd: 3300, outcome: 'notLast' });
     expect(notLast.lockouts[0].tagAt).toBeUndefined();
   });
 
@@ -461,33 +465,37 @@ describe('어시스트 큐 구간', () => {
     const r = run([...LATE, 'b31', 'b32', 'b11']);
     expect(entries(r)).toContainEqual(['a31', 3300, 3660, 'started']);
     expect(entries(r)).toContainEqual(['a32', 3660, 3720, 'started']);
-    // 기원 중 윈윈스 ×4 → 쉐레 → 어퍼: 어퍼 슬래시의 문 스트라이크는 쉐레 후딜(7000까지) 뒤 차례라
-    // 구간 끝(3360 + 3000)에 사라진다
-    const seq: SkillCode[] = [...WWS, ...WWS, ...WWS, ...WWS, 'sr', 'b11'];
-    const sr = run(seq, { rhinne: true });
-    expect(entries(sr).at(-1)).toEqual(['a11', 3360, 6360, 'expired']);
-    expect(sr.dropped).toMatchObject([{ skill: 'a11', wouldStart: 7000, reason: 'expired', at: 6360 }]);
-    // 구간이 태그보다 길면 태그(6480)로 사라진다
-    const long = run(seq, { rhinne: true, assistDuration: 5000 });
-    expect(entries(long).at(-1)).toEqual(['a11', 3360, 6480, 'tag']);
+    // 윈문윈문 → 쉐레 → 어퍼: 3390에 태그. 어퍼 슬래시의 문 스트라이크는 쉐레 후딜(6600까지) 뒤 차례라
+    // 구간 끝(3390 + 3060)에 사라진다
+    const seq: SkillCode[] = [...WWS, 'a11', 'a12', 'a13', ...WWS, 'a11', 'a12', 'a13', 'sr', 'b11'];
+    const sr = run(seq);
+    expect(entries(sr).at(-1)).toEqual(['a11', 3390, 6450, 'expired']);
+    expect(sr.dropped.at(-1)).toMatchObject({ cycle: 2, skill: 'a11', wouldStart: 6600, reason: 'expired', at: 6450 });
+    // 구간 끝(3390 + 3300)이 태그(6510)보다 늦으면 태그로 사라진다
+    const long = run(seq, { assistDuration: 3300 });
+    expect(long.cycles[1].start).toBe(3390);
+    expect(entries(long).at(-1)).toEqual(['a11', 3390, 6510, 'tag']);
   });
 
   it('구간 끝(3,000ms)에 나갈 차례인 큐의 어시스트는 나간다 (사용자 확인: 윈문윈문)', () => {
     // 윈윈스 / 문피쉐 / 윈윈스 / 문피: 피어스(2730)의 파워 스텀프는 어퍼 슬래시 연계로 3000에 나가고,
     // 태그는 파워 스텀프가 끝나는 3390에 한다
     // (기원 중 윈윈스 ×4의 마지막 어스 브레이크는 3000 차례인데도 실측에서 나가지 않지만 특수한 예외로 보고 넣지 않는다: 사용자 결정)
-    const r = run([...WWS, 'a11', 'a12', 'a13', ...WWS, 'a11', 'a12', 'b31']);
-    expect(entries(r)).toContainEqual(['b12', 2730, 3000, 'started']);
-    const power = pick(r, 'assist', 1).at(-1)!;
-    expect([power.skill, power.start, power.end, power.naturalEnd, power.cutByTag]).toEqual([
-      'b12',
-      3000,
-      3390,
-      3390,
-      false,
-    ]);
-    expect(r.cycles[1].start).toBe(3390);
-    expect(r.dropped).toEqual([]);
+    // 구간 끝 시각을 포함하는지 보려고 어시스트 가능 시간을 3,000ms로 둔다. 기본값(3,060ms)에서도 결과는 같다
+    for (const assistDuration of [3000, DEFAULT_OPTIONS.assistDuration]) {
+      const r = run([...WWS, 'a11', 'a12', 'a13', ...WWS, 'a11', 'a12', 'b31'], { assistDuration });
+      expect(entries(r)).toContainEqual(['b12', 2730, 3000, 'started']);
+      const power = pick(r, 'assist', 1).at(-1)!;
+      expect([power.skill, power.start, power.end, power.naturalEnd, power.cutByTag]).toEqual([
+        'b12',
+        3000,
+        3390,
+        3390,
+        false,
+      ]);
+      expect(r.cycles[1].start).toBe(3390);
+      expect(r.dropped).toEqual([]);
+    }
   });
 
   it('구간 끝 뒤 차례인 큐의 어시스트는 본체가 스킬 도중이어도 나가지 않는다 (사용자 확인: 끝에 롤커를 쓰는지만 다른 두 순서)', () => {
@@ -497,7 +505,7 @@ describe('어시스트 큐 구간', () => {
     for (const seq of [X0, [...X0, 'a31']] as SkillCode[][]) {
       const r = run(seq);
       expect(spans(pick(r, 'assist', 1)).at(-1)).toEqual(['b12', 2790, 3180]);
-      expect(r.dropped).toMatchObject([{ skill: 'b11', wouldStart: 3180, reason: 'expired', at: 3000 }]);
+      expect(r.dropped).toMatchObject([{ skill: 'b11', wouldStart: 3180, reason: 'expired', at: 3060 }]);
     }
   });
 

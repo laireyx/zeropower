@@ -21,6 +21,21 @@ export function OptionsPanel({ options, onChange }: Props) {
   return (
     <div className="options-grid">
       <fieldset>
+        <legend>어시스트</legend>
+        <NumberField
+          label="어시스트 가능 시간"
+          unit="ms"
+          value={options.assistDuration}
+          min={0}
+          max={10000}
+          step={30}
+          onValue={(v) => set('assistDuration', v)}
+        />
+        <small className="muted">
+          태그 후 이 시간 안에 쓴 스킬만 어시스트를 부르고, 큐의 어시스트는 이 시각까지 나갈 차례가 돼야 나감
+        </small>
+      </fieldset>
+      <fieldset>
         <legend>재사용 대기시간 감소</legend>
         <NumberField
           label="고정 감소"

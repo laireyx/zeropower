@@ -80,7 +80,10 @@ export interface SkillDef {
 }
 
 export interface SimOptions {
-  /** 태그 후 어시스트가 나가는 시간 */
+  /**
+   * 어시스트 가능 시간 (ms): 태그 후 이 시간 안에 본체가 쓴 스킬만 어시스트를 부르고,
+   * 큐의 어시스트는 태그 + 이 시간까지(그 시각 포함) 나갈 차례가 돼야 나간다
+   */
   assistDuration: number;
   /** 태그 후 첫 어시스트까지의 딜레이 */
   firstAssistDelay: number;

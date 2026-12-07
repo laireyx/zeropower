@@ -20,9 +20,7 @@ function chainTitle(chain: SkillCode[], next: SkillCode): string {
   const lines = chain.map((code) => {
     const def = SKILLS[code];
     const cooldown = def.cooldown ? `, 재사용 대기시간 ${def.cooldown / 1000}초` : '';
-    const delay = def.lockout
-      ? `후딜 ${fmtInt(def.delay.normal)}ms 동안 조작불능, 측정값이 없어 임시 값`
-      : `딜레이 ${delayText(def.delay)}ms`;
+    const delay = def.lockout ? `후딜 ${fmtInt(def.delay.normal)}ms 동안 조작불능` : `딜레이 ${delayText(def.delay)}ms`;
     return `${code === next ? '▶' : '·'} ${def.name} (${delay}${cooldown})`;
   });
   const common =
@@ -59,7 +57,7 @@ export function CycleInput({ sequence, result, onChange, rhinne, onRhinneChange 
     if (cur && prev && prev.start < windowEnd && cur.start >= windowEnd) {
       return (
         <li className="divider window" aria-label="어시스트 구간 끝">
-          <span>{fmtInt((windowEnd - cycle.start) / 1000)}s</span>
+          <span>{(windowEnd - cycle.start) / 1000}s</span>
         </li>
       );
     }

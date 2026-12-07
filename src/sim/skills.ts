@@ -6,7 +6,7 @@
  * 어시스트 대응: jj9810/zero-skill-simulator
  * 재사용 대기시간: maplestory.io KMS 389 스킬 데이터 (6차 이전 기본 스킬 값)
  * 래피드 타임 감소량: 최신 값 5.2초 (KMS 389 데이터는 4초)
- * 쉐도우 레인: 계수·쿨타임은 KMS 389 데이터, 후딜은 측정값이 없어 임시 값 4초
+ * 쉐도우 레인: 계수·쿨타임은 KMS 389 데이터, 후딜 3,300ms는 사용자 확인 (2026-12-07)
  * 자세한 출처는 docs/references.md 참고.
  */
 import type { Character, HexaLevels, SkillCode, SkillDef } from './types.ts';
@@ -285,8 +285,8 @@ export const SKILLS: Record<SkillCode, SkillDef> = {
     cooldown: 300000,
     // 래피드 타임 적용 여부는 확인 안 됨. 300초 스킬이라 줄지 않는 쪽으로 둔다
     rapidTime: false,
-    // 후딜 동안 조작불능. 측정값이 없어 임시 4초
-    delay: { normal: 4000 },
+    // 후딜 동안 조작불능. 3,300ms (사용자 확인, 2026-12-07. 전에는 측정값이 없어 임시 4초)
+    delay: { normal: 3300 },
     lockout: true,
     // KMS 389 데이터: 1600% 14타. 강화 코어 60레벨(최종 피해 +120%)로 다른 스킬과 같은 ×2.2
     damage: () => 1600 * 14 * M,
