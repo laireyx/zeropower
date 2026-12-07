@@ -529,3 +529,43 @@ describe('어시스트 큐 구간', () => {
     }
   });
 });
+
+describe('고급 설정: 스킬 값', () => {
+  const W4: SkillCode[] = [...WWS, ...WWS, ...WWS, ...WWS, 'b11'];
+
+  it('바꾼 본체·어시스트 딜레이와 피해량을 쓴다', () => {
+    const r = run(['a11', 'a12', 'a13', 'b11'], {
+      skillOverrides: { a12: { delay: { link: 330 } }, a13: { delay: { normal: 210 } }, a11: { damage: 1 } },
+    });
+    expect(spans(pick(r, 'main', 1))).toEqual([
+      ['a11', 0, 330],
+      ['a12', 330, 660],
+      ['a13', 660, 870],
+    ]);
+    expect(pick(r, 'main', 1)[0].damage).toBe(1);
+  });
+
+  it('WZ 예측값이면 기원 중 윈윈스 ×4의 마지막 어스 브레이크가 3,030ms 차례라 나가지 않는다 (구간 3,000ms)', () => {
+    const skillOverrides = {
+      a13: { delay: { normal: 210 } },
+      b42: { assistDelay: { normal: 300, link: 300 } },
+      b43: { assistDelay: { normal: 390 } },
+    };
+    const r = run(W4, { rhinne: true, assistDuration: 3000, skillOverrides });
+    expect(pick(r, 'assist', 1).at(-1)!.skill).toBe('b42');
+    expect(r.cycles[0].tagOut).toBe(3120);
+    expect(run(W4, { rhinne: true, assistDuration: 3000 }).cycles[0].tagOut).toBe(3360);
+  });
+
+  it('롤링 커브 (벽)은 연계 딜레이만 따로 두고 일반 딜레이는 롤링 커브의 값을 쓴다', () => {
+    const r = run(['a31w', 'a32', 'a31w'], {
+      cooldownPercent: 100,
+      skillOverrides: { a31: { delay: { normal: 720 } }, a31w: { delay: { link: 570 } } },
+    });
+    expect(spans(pick(r, 'main'))).toEqual([
+      ['a31w', 0, 570],
+      ['a32', 570, 1140],
+      ['a31w', 1140, 1860],
+    ]);
+  });
+});

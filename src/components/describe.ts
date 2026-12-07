@@ -1,5 +1,5 @@
 import { SKILLS } from '../sim/skills.ts';
-import type { ActionRole, Delay, LockoutCheck, SimResult, TimelineAction } from '../sim/types.ts';
+import type { ActionRole, Delay, LockoutCheck, SimResult, TimelineAction, SkillOverrides } from '../sim/types.ts';
 
 const intFormat = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 0 });
 const damageFormat = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 1 });
@@ -92,4 +92,14 @@ export function actionNotes(a: TimelineAction, ctx: NoteContext): string[] {
   const blocked = ctx.tagBlockerOf.get(a.id);
   if (blocked !== undefined) notes.push(`진행 중이라 태그 가능 상태를 ${fmtInt(blocked)}ms까지 미룸`);
   return notes;
+}
+
+/** 바꾼 값의 개수 */
+export function overrideCount(overrides: SkillOverrides | undefined): number {
+  let n = 0;
+  for (const o of Object.values(overrides ?? {})) {
+    if (o?.damage !== undefined) n++;
+    n += Object.keys(o?.delay ?? {}).length + Object.keys(o?.assistDelay ?? {}).length;
+  }
+  return n;
 }

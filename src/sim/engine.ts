@@ -51,6 +51,7 @@ import type {
   SimOptions,
   SimResult,
   SkillCode,
+  Delay,
   TimelineAction,
 } from './types.ts';
 
@@ -69,8 +70,33 @@ export const DEFAULT_OPTIONS: SimOptions = {
   rhinne: false,
 };
 
-/** 피해량은 HEXA 최대 레벨 기준 */
-export const skillDamage = (code: SkillCode) => SKILLS[code].damage(HEXA_MAX);
+type Overridable = Pick<SimOptions, 'skillOverrides'>;
+
+/** 피해량은 HEXA 최대 레벨 기준. 고급 설정 값이 있으면 그 값 (다른 딜레이 버전은 원래 스킬의 값) */
+export const skillDamage = (code: SkillCode, o?: Overridable) =>
+  o?.skillOverrides?.[baseSkill(code)]?.damage ?? SKILLS[code].damage(HEXA_MAX);
+
+/**
+ * 고급 설정을 반영한 본체 딜레이. 다른 딜레이 버전(롤링 커브 (벽))은 연계 딜레이만 따로 두고,
+ * 일반 딜레이는 원래 스킬의 값을 쓴다
+ */
+export function skillDelay(code: SkillCode, o?: Overridable): Delay {
+  const { delay, variantOf } = SKILLS[code];
+  const own = o?.skillOverrides?.[code]?.delay;
+  const normal = variantOf ? skillDelay(variantOf, o).normal : (own?.normal ?? delay.normal);
+  const link = own?.link ?? delay.link;
+  return link === undefined ? { normal } : { normal, link };
+}
+
+/** 고급 설정을 반영한 어시스트 딜레이. 없으면 어시스트로 나가지 않는 스킬 */
+export function assistDelayOf(code: SkillCode, o?: Overridable): Delay | undefined {
+  const delay = SKILLS[code].assistDelay;
+  if (!delay) return undefined;
+  const own = o?.skillOverrides?.[code]?.assistDelay;
+  const normal = own?.normal ?? delay.normal;
+  const link = own?.link ?? delay.link;
+  return link === undefined ? { normal } : { normal, link };
+}
 
 /**
  * 재사용 대기시간 감소 (인벤 2304/48082):
@@ -143,18 +169,18 @@ export function resolveCharacters(sequence: SkillCode[]): Character[] {
 }
 
 /** 본체로 쓸 때의 딜레이 */
-export function mainDelay(code: SkillCode, next: SkillCode | undefined): number {
-  const { delay, chainNext } = SKILLS[code];
+export function mainDelay(code: SkillCode, next: SkillCode | undefined, o?: Overridable): number {
+  const delay = skillDelay(code, o);
+  const { chainNext } = SKILLS[code];
   if (next === undefined || next !== chainNext || delay.link === undefined) return delay.normal;
   return delay.link;
 }
 
 /** 어시스트 캐릭터가 동작 cur 중일 때, 다음 어시스트 next를 시작할 수 있는 시각 */
-function freeAt(cur: TimelineAction, next: SkillCode): number {
+function freeAt(cur: TimelineAction, next: SkillCode, o: Overridable): number {
   if (cur.role !== 'assist') return cur.end;
-  const def = SKILLS[cur.skill!];
-  const delay = def.assistDelay!;
-  const linked = next === def.chainNext && delay.link !== undefined;
+  const delay = assistDelayOf(cur.skill!, o)!;
+  const linked = next === SKILLS[cur.skill!].chainNext && delay.link !== undefined;
   return cur.start + (linked ? delay.link! : delay.normal);
 }
 
@@ -246,7 +272,7 @@ export function simulate({ sequence, options: o, carryOver }: SimInput): SimResu
       // 연계로 다음 스킬이 이어지면 앞 동작은 그 시각에 끝난다
       if (current && current.end > at) current.end = at;
       const def = SKILLS[q.skill];
-      const d = def.assistDelay!.normal;
+      const d = assistDelayOf(q.skill, o)!.normal;
       current = make({
         character,
         role: 'assist',
@@ -256,13 +282,13 @@ export function simulate({ sequence, options: o, carryOver }: SimInput): SimResu
         start: at,
         end: at + d,
         naturalEnd: at + d,
-        damage: skillDamage(q.skill) * (def.assistDamageScale ?? 1),
+        damage: skillDamage(q.skill, o) * (def.assistDamageScale ?? 1),
         triggeredBy: q.by,
       });
       p.lane.push(current);
     };
 
-    const nextStart = (q: Pending) => Math.max(current ? freeAt(current, q.skill) : q.at, q.at);
+    const nextStart = (q: Pending) => Math.max(current ? freeAt(current, q.skill, o) : q.at, q.at);
 
     const flush = (upTo: number) => {
       if (!queue) return;
@@ -279,7 +305,7 @@ export function simulate({ sequence, options: o, carryOver }: SimInput): SimResu
       if (!triggers) continue;
       const q: Pending = { skill: triggers, at: m.start, by: m.id };
       flush(q.at);
-      if (!queue && (!current || freeAt(current, q.skill) <= q.at)) {
+      if (!queue && (!current || freeAt(current, q.skill, o) <= q.at)) {
         start(q, q.at);
       } else if (!queue) {
         queue = q;
@@ -379,7 +405,7 @@ export function simulate({ sequence, options: o, carryOver }: SimInput): SimResu
     for (; i < sequence.length && characters[i] === main; i++) {
       const code = sequence[i];
       const start = Math.max(earliest, readyTime(readyAt, code));
-      const d = mainDelay(code, sequence[i + 1]);
+      const d = mainDelay(code, sequence[i + 1], o);
       const action = make({
         character: main,
         role: 'main',
@@ -389,7 +415,7 @@ export function simulate({ sequence, options: o, carryOver }: SimInput): SimResu
         start,
         end: start + d,
         naturalEnd: start + d,
-        damage: skillDamage(code),
+        damage: skillDamage(code, o),
         seqIndex: i,
         ...(start > earliest ? { cooldownWait: start - earliest } : {}),
       });

@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { ActionTable } from './components/ActionTable.tsx';
 import { CycleInput } from './components/CycleInput.tsx';
-import { fmtDamage, fmtInt, lockoutFailed, lockoutOk, lockoutText } from './components/describe.ts';
+import { fmtDamage, fmtInt, lockoutFailed, lockoutOk, lockoutText, overrideCount } from './components/describe.ts';
 import { OptionsPanel } from './components/OptionsPanel.tsx';
+import { SkillSettings } from './components/SkillSettings.tsx';
 import { Timeline } from './components/Timeline.tsx';
 import { DEFAULT_OPTIONS, simulate } from './sim/engine.ts';
 import { CHARACTER_NAME, SKILLS } from './sim/skills.ts';
@@ -52,6 +53,7 @@ function App() {
         result={result}
         onChange={setSequence}
         rhinne={options.rhinne}
+        skillOverrides={options.skillOverrides}
         onRhinneChange={(rhinne) => setOptions({ ...options, rhinne })}
       />
 
@@ -110,6 +112,35 @@ function App() {
         <summary>설정</summary>
         <div className="details-body">
           <OptionsPanel key={optionsVersion} options={options} onChange={setOptions} />
+          <details className="advanced">
+            <summary>
+              고급 설정
+              {overrideCount(options.skillOverrides) > 0 && (
+                <small className="muted"> · 바꾼 값 {overrideCount(options.skillOverrides)}개</small>
+              )}
+            </summary>
+            <div className="details-body">
+              <p className="muted advanced-help">
+                스킬별 딜레이와 피해량. 기본값은 딜레이가 풀공속·6차 기준(디시 제로파워 갤 3718), 피해량이 HEXA 30레벨
+                기준입니다. 바꾼 칸은 색이 바뀌고, 칸에 마우스를 올리면 기본값이 보입니다. 비우면 기본값으로 돌아갑니다.
+              </p>
+              <SkillSettings
+                key={optionsVersion}
+                overrides={options.skillOverrides ?? {}}
+                onChange={(skillOverrides) => setOptions({ ...options, skillOverrides })}
+              />
+              <button
+                type="button"
+                className="text-button"
+                onClick={() => {
+                  setOptions({ ...options, skillOverrides: {} });
+                  setOptionsVersion(optionsVersion + 1);
+                }}
+              >
+                스킬 값만 기본값으로
+              </button>
+            </div>
+          </details>
           <button
             type="button"
             className="text-button"

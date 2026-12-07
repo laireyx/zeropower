@@ -79,6 +79,16 @@ export interface SkillDef {
   lockout?: true;
 }
 
+/** 고급 설정에서 바꾼 스킬 값. 없는 값은 스킬 데이터(skills.ts)의 값을 쓴다 */
+export interface SkillOverride {
+  delay?: Partial<Delay>;
+  assistDelay?: Partial<Delay>;
+  /** 피해량 (%) */
+  damage?: number;
+}
+
+export type SkillOverrides = Partial<Record<SkillCode, SkillOverride>>;
+
 export interface SimOptions {
   /**
    * 어시스트 가능 시간 (ms): 태그 후 이 시간 안에 본체가 쓴 스킬만 어시스트를 부르고,
@@ -97,6 +107,8 @@ export interface SimOptions {
    * 추가 타격의 피해량은 넣지 않는다.
    */
   rhinne: boolean;
+  /** 고급 설정: 스킬별 딜레이·피해량. 없으면 모두 스킬 데이터의 값 */
+  skillOverrides?: SkillOverrides;
 }
 
 export interface SimInput {

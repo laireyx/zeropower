@@ -841,3 +841,85 @@ td.notes {
 .lane-label.with-queue small {
   font-size: 11px;
 }
+
+/* 고급 설정: 스킬 값 */
+details.advanced > summary {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.advanced-help {
+  margin: 0;
+  font-size: 12px;
+}
+
+/* 내용만큼만 넓게, 가운데 정렬 */
+.skill-settings {
+  width: auto;
+  margin: 0 auto;
+}
+
+.skill-settings th,
+.skill-settings td {
+  padding: 1px 8px;
+  border: 1px solid var(--border);
+}
+
+.skill-settings th {
+  text-align: center;
+}
+
+.skill-settings td.skill-name {
+  padding: 1px 6px;
+}
+
+/* 입력 칸은 표 칸처럼: 테두리·여백 없이 칸을 채운다 */
+.skill-settings td:has(input) {
+  padding: 0;
+}
+
+.skill-settings td input {
+  width: 72px;
+  padding: 1px 8px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  text-align: right;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.skill-settings td input::-webkit-inner-spin-button,
+.skill-settings td input::-webkit-outer-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+}
+
+.skill-settings td input:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.skill-settings td.changed {
+  background: #fff8c5;
+}
+
+.skill-settings td.blocked {
+  background: #eaeef2;
+  color: var(--muted);
+}
+
+.skill-name span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.skill-name.alpha {
+  background: var(--alpha-soft);
+}
+
+.skill-name.beta {
+  background: var(--beta-soft);
+}

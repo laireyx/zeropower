@@ -1,6 +1,7 @@
 import { Fragment } from 'react';
 import { BUFFS, nextInChain, PALETTE, PRESETS, SKILLS } from '../sim/skills.ts';
-import type { SimResult, SkillCode } from '../sim/types.ts';
+import { skillDelay } from '../sim/engine.ts';
+import type { SimResult, SkillCode, SkillOverrides } from '../sim/types.ts';
 import { delayText, fmtInt, lockoutFailed, lockoutOk, lockoutText } from './describe.ts';
 import { SkillIcon } from './SkillIcon.tsx';
 
@@ -11,16 +12,19 @@ interface Props {
   /** 초월자 륀느의 기원 버프 */
   rhinne: boolean;
   onRhinneChange: (on: boolean) => void;
+  /** 고급 설정의 스킬 값 (툴팁의 딜레이) */
+  skillOverrides?: SkillOverrides;
 }
 
 const ALL_PRESETS = [...PRESETS.alpha, ...PRESETS.beta];
 
 /** 체인 버튼 툴팁: 체인의 스킬마다 딜레이·쿨타임, 다음에 들어갈 스킬은 ▶ */
-function chainTitle(chain: SkillCode[], next: SkillCode): string {
+function chainTitle(chain: SkillCode[], next: SkillCode, skillOverrides: SkillOverrides | undefined): string {
   const lines = chain.map((code) => {
     const def = SKILLS[code];
     const cooldown = def.cooldown ? `, 재사용 대기시간 ${def.cooldown / 1000}초` : '';
-    const delay = def.lockout ? `후딜 ${fmtInt(def.delay.normal)}ms 동안 조작불능` : `딜레이 ${delayText(def.delay)}ms`;
+    const d = skillDelay(code, { skillOverrides });
+    const delay = def.lockout ? `후딜 ${fmtInt(d.normal)}ms 동안 조작불능` : `딜레이 ${delayText(d)}ms`;
     return `${code === next ? '▶' : '·'} ${def.name} (${delay}${cooldown})`;
   });
   const common =
@@ -34,7 +38,7 @@ function chainTitle(chain: SkillCode[], next: SkillCode): string {
   return `${lines.join('\n')}${common}${variant}\n누르면 ${SKILLS[next].name} 추가`;
 }
 
-export function CycleInput({ sequence, result, onChange, rhinne, onRhinneChange }: Props) {
+export function CycleInput({ sequence, result, onChange, rhinne, onRhinneChange, skillOverrides }: Props) {
   const mainBySeq = new Map(result.actions.filter((a) => a.role === 'main').map((a) => [a.seqIndex!, a]));
   const lockoutBy = new Map(result.lockouts.map((l) => [l.actionId, l]));
 
@@ -78,7 +82,7 @@ export function CycleInput({ sequence, result, onChange, rhinne, onRhinneChange 
                   type="button"
                   className="icon-button chain-button"
                   onClick={() => onChange([...sequence, next])}
-                  title={chainTitle(chain, next)}
+                  title={chainTitle(chain, next, skillOverrides)}
                   aria-label={`${SKILLS[next].name} 추가`}
                 >
                   {/* (벽) 버튼은 다음 연계(롤링 어썰터)를 보여 줄 때도 표시를 남긴다 */}

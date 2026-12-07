@@ -117,7 +117,7 @@ export function enumerateCycles(
         }
         lastStart = t;
         applySkillUse(ready, code, t, o);
-        t += mainDelay(code, u.skills[i + 1]);
+        t += mainDelay(code, u.skills[i + 1], o);
       }
       if (lastStart > maxLastStart) continue;
       const next = [...skills, ...u.skills];
