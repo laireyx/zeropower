@@ -7,15 +7,15 @@
  *
  * 규칙 (출처는 docs/references.md):
  * - 본체 딜레이: 다음 스킬이 같은 체인의 다음 스킬이면 연계 딜레이, 아니면 일반 딜레이.
- * - 태그 가능 상태: 직전 태그로부터 태그 쿨타임(3,120ms)이 지나면 된다. 어시스트가 진행 중이어도 밀리지 않는다
- *   (사용자 결정).
+ * - 태그 가능 상태: 직전 태그로부터 태그 쿨타임(3,120ms)이 지나면 된다. 그때 진행 중인 어시스트가 있으면
+ *   그 어시스트가 끝날 때까지 밀린다 (사용자 확인: 문피쉐 ×3은 마지막 어퍼 슬래시 어시스트가 끝나는 3,420ms쯤 태그).
+ *   태그 직전 스킬의 남은 딜레이(어시스트 줄의 대기)로는 밀리지 않는다.
  * - 태그: 태그 시각은 상대 캐릭터 스킬을 쓰는 순간이다. 그때 쓰던 스킬의 남은 딜레이는 캔슬된다.
  *   시뮬레이터는 상대 캐릭터 스킬을 쓸 수 있는 가장 이른 시각에 쓴다고 본다: 1태그 마지막 스킬 시전 시각,
  *   태그 가능 시각, 그 스킬의 쿨타임이 도는 시각 중 가장 늦은 때 (쉐레 캔슬은 아래).
  *   마지막 태그 뒤에는 다음 스킬이 없으므로, 마지막 스킬 시전 시각과 태그 가능 시각 중 늦은 쪽을 순서 전체의 길이로 쓴다.
  * - 쉐레 캔슬 (lockout 스킬, 쉐도우 레인): 후딜 동안 조작불능이다. 1태그의 마지막 스킬이면,
  *   시전한 뒤 후딜 도중에 태그 가능 상태가 될 때만 그 순간 태그해서 남은 후딜을 캔슬한다.
- *   이 판정에서만 태그 가능 상태는 태그 쿨타임이 끝날 때 진행 중인 어시스트가 끝날 때까지 밀린다 (사용자 결정, 확인 안 됨).
  *   시전할 때 이미 태그 가능 상태였으면 후딜이 끝난 뒤 태그한다. 쉐도우 레인은 어시스트를 부르지 않는다.
  * - 재사용 대기시간: 쿨타임이 돌지 않은 스킬은 돌 때까지 기다렸다가 쓴다 (태그도 같이 밀린다).
  *   래피드 타임: 본체가 스킬을 쓸 때마다, 그 스킬과 같은 체인(같은 키)을 뺀 모든 스킬의 남은 쿨타임이
@@ -32,7 +32,8 @@
  *   큐가 차 있는데 또 들어오면 현재 동작을 캔슬하고, 큐에 있던 스킬을 바로 쓰고, 새 것을 큐에 넣는다.
  *   큐의 스킬은 앞 동작이 끝나거나 연계로 나간다. 나갈 차례가 어시스트 구간 끝(태그 + 3,000ms) 이하면 나가고,
  *   그보다 늦으면 구간 끝에 사라진다 (사용자 확인: 윈문윈문의 파워 스텀프는 3,000ms에 나가고,
- *   기원 중 윈윈문윈 → 쉐레의 마지막 어스 브레이크는 3,150ms 차례라 나가지 않는다).
+ *   기원 중 윈윈문윈 → 쉐레의 마지막 어스 브레이크는 3,150ms 차례라 나가지 않는다. 3,000ms 뒤 차례는 본체가
+ *   스킬 도중이어도 나가지 않는다: 플래시 스핀 / 문피쉐 / 윈윈스 / 문피쉐 (+ 롤커)의 3,180ms 차례 어퍼 슬래시).
  *   나가기 전에 태그하면 사라진다. 예외: 기원 중 윈윈스 ×4의 마지막 어스 브레이크는 3,000ms 차례인데도 실측에서
  *   나가지 않지만 특수한 예외로 보고 넣지 않는다 (사용자 결정).
  * - 어시스트 딜레이: 다음 어시스트가 같은 체인의 다음 스킬이면 연계 딜레이 뒤에 이어서 나간다.
@@ -170,11 +171,10 @@ interface Cycle {
   start: number;
   lastCast: number;
   mainEnd: number;
+  /** 태그 가능 시각: 태그 쿨타임이 끝날 때 진행 중인 어시스트가 있으면 그것이 끝날 때 */
   tagAvailable: number;
-  /** 쉐레 캔슬 판정에 쓰는 태그 가능 시각: 진행 중인 어시스트가 끝날 때까지 밀린다 */
-  lockoutReady: number;
-  /** lockoutReady를 미룬 어시스트 */
-  lockoutBlockedBy?: number;
+  /** tagAvailable을 미룬 어시스트 */
+  tagBlockedBy?: number;
   /** 다음 태그 첫 스킬을 쓸 수 있는 가장 이른 시각 */
   tagReady: number;
   tagOut: number;
@@ -345,7 +345,7 @@ export function simulate({ sequence, options: o, carryOver }: SimInput): SimResu
       const isLast = j === p.actions.length - 1;
       const outcome: LockoutOutcome = !isLast
         ? 'notLast'
-        : p.lockoutReady <= m.start
+        : p.tagAvailable <= m.start
           ? 'tooEarly'
           : tagOut < m.naturalEnd
             ? 'canceled'
@@ -357,8 +357,8 @@ export function simulate({ sequence, options: o, carryOver }: SimInput): SimResu
         skill: m.skill!,
         cast: m.start,
         delayEnd: m.naturalEnd,
-        tagAvailable: p.lockoutReady,
-        ...(p.lockoutBlockedBy !== undefined ? { blockedBy: p.lockoutBlockedBy } : {}),
+        tagAvailable: p.tagAvailable,
+        ...(p.tagBlockedBy !== undefined ? { blockedBy: p.tagBlockedBy } : {}),
         ...(isLast ? { tagAt: tagOut } : {}),
         outcome,
       });
@@ -411,7 +411,6 @@ export function simulate({ sequence, options: o, carryOver }: SimInput): SimResu
       lastCast: list.at(-1)!.start,
       mainEnd: earliest,
       tagAvailable: 0,
-      lockoutReady: 0,
       tagReady: 0,
       tagOut: 0,
     };
@@ -419,22 +418,19 @@ export function simulate({ sequence, options: o, carryOver }: SimInput): SimResu
     const preTag = prev?.actions.at(-1);
     runAssists(p, preTag, preTag ? preTag.naturalEnd : start + (carryOver ?? 0));
 
-    // 태그 가능 상태: 태그 쿨타임이 끝나면. 진행 중인 어시스트는 태그로 끊긴다
-    p.tagAvailable = start + TAG_COOLDOWN;
-    // 쉐레 캔슬에서는 태그 쿨타임이 끝날 때 진행 중인 어시스트가 있으면 그것이 끝날 때 태그 가능 상태가 된다
-    // (사용자 결정, 확인 안 됨: 윈문윈문 → 쉐레가 캔슬되려면 파워 스텀프 어시스트가 끝날 때까지 밀려야 한다).
+    // 태그 가능 상태: 태그 쿨타임이 끝날 때 진행 중인 어시스트가 있으면 그것이 끝날 때 (사용자 확인).
     // 어시스트 줄의 동작은 시작 순서대로 있고 겹치지 않으므로 한 번 훑으면 된다
-    p.lockoutReady = p.tagAvailable;
+    p.tagAvailable = start + TAG_COOLDOWN;
     for (const a of p.lane) {
-      if (a.role === 'assist' && a.start <= p.lockoutReady && a.end > p.lockoutReady) {
-        p.lockoutReady = a.end;
-        p.lockoutBlockedBy = a.id;
+      if (a.role === 'assist' && a.start <= p.tagAvailable && a.end > p.tagAvailable) {
+        p.tagAvailable = a.end;
+        p.tagBlockedBy = a.id;
       }
     }
     const lastMain = list.at(-1)!;
     if (SKILLS[lastMain.skill!].lockout) {
       // 쉐레 캔슬: 시전 뒤에 태그 가능 상태가 되어야 그 순간 태그할 수 있다. 아니면 후딜을 다 채운다
-      p.tagReady = p.lockoutReady > lastMain.start ? p.lockoutReady : lastMain.naturalEnd;
+      p.tagReady = p.tagAvailable > lastMain.start ? p.tagAvailable : lastMain.naturalEnd;
     } else {
       p.tagReady = Math.max(lastMain.start, p.tagAvailable);
     }
@@ -452,7 +448,7 @@ export function simulate({ sequence, options: o, carryOver }: SimInput): SimResu
     start: p.start,
     tagOut: p.tagOut,
     tagAvailable: p.tagAvailable,
-
+    ...(p.tagBlockedBy !== undefined ? { tagBlockedBy: p.tagBlockedBy } : {}),
     assistWindowEnd: Math.min(p.start + o.assistDuration, p.tagOut),
     firstIndex: p.firstIndex,
     skillCount: p.actions.length,

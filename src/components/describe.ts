@@ -29,16 +29,16 @@ export interface NoteContext {
   byId: Map<number, TimelineAction>;
   /** 조작불능 후딜 스킬의 본체 동작 → 쉐레 캔슬 판정 */
   lockoutBy: Map<number, LockoutCheck>;
-  /** 쉐레 캔슬의 태그 가능 시각을 미룬 어시스트 → 그 판정 */
-  lockoutBlockerOf: Map<number, LockoutCheck>;
+  /** 태그 가능 상태를 미룬 어시스트 → 미뤄진 태그 가능 시각 */
+  tagBlockerOf: Map<number, number>;
 }
 
 export function noteContext(result: SimResult): NoteContext {
   return {
     byId: new Map(result.actions.map((a) => [a.id, a])),
     lockoutBy: new Map(result.lockouts.map((l) => [l.actionId, l])),
-    lockoutBlockerOf: new Map(
-      result.lockouts.filter((l) => l.blockedBy !== undefined && l.outcome !== 'notLast').map((l) => [l.blockedBy!, l]),
+    tagBlockerOf: new Map(
+      result.cycles.filter((p) => p.tagBlockedBy !== undefined).map((p) => [p.tagBlockedBy!, p.tagAvailable]),
     ),
   };
 }
@@ -89,7 +89,7 @@ export function actionNotes(a: TimelineAction, ctx: NoteContext): string[] {
     notes.push('연계로 다음 어시스트가 이어짐');
   }
   if (a.cutByTag) notes.push('태그로 본체가 되며 중단');
-  const blocked = ctx.lockoutBlockerOf.get(a.id);
-  if (blocked) notes.push(`진행 중이라 쉐레 캔슬의 태그 가능 상태를 ${fmtInt(blocked.tagAvailable)}ms까지 미룸`);
+  const blocked = ctx.tagBlockerOf.get(a.id);
+  if (blocked !== undefined) notes.push(`진행 중이라 태그 가능 상태를 ${fmtInt(blocked)}ms까지 미룸`);
   return notes;
 }

@@ -184,8 +184,13 @@ export interface CycleResult {
   start: number;
   /** 다음 태그 시각. 마지막 태그는 다음에 태그할 수 있는 시각 */
   tagOut: number;
-  /** 태그 가능 상태가 된 시각: 태그 시각 + 태그 쿨타임 (진행 중인 어시스트로는 밀리지 않는다) */
+  /**
+   * 태그 가능 상태가 된 시각: 태그 시각 + 태그 쿨타임. 그때 진행 중인 어시스트가 있으면 그것이 끝난 시각
+   * (사용자 확인)
+   */
   tagAvailable: number;
+  /** tagAvailable을 미룬 어시스트 동작 */
+  tagBlockedBy?: number;
   /** 이 태그에서 어시스트가 발동할 수 있는 마지막 시각 */
   assistWindowEnd: number;
   /** 입력 순서에서 이 태그의 첫 스킬 위치 */
@@ -213,10 +218,7 @@ export interface LockoutCheck {
   cast: number;
   /** 후딜이 끝나는 시각 */
   delayEnd: number;
-  /**
-   * 쉐레 캔슬 판정에 쓰는 태그 가능 시각: 태그 쿨타임이 끝날 때 진행 중인 어시스트가 있으면 그것이 끝난 시각
-   * (사용자 결정, 확인 안 됨. 보통 태그는 어시스트 도중에도 태그 쿨타임이 끝나면 된다)
-   */
+  /** 그 1태그의 태그 가능 시각 (CycleResult.tagAvailable과 같음) */
   tagAvailable: number;
   /** tagAvailable을 미룬 어시스트 동작 */
   blockedBy?: number;
