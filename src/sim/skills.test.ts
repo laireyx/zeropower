@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { baseSkill, CHAIN_ROOT, nextInChain, PALETTE, SKILLS } from './skills.ts';
+import { baseSkill, CHAIN_ROOT, nextInChain, PALETTE, removeWithChain, SKILLS } from './skills.ts';
 import type { SkillCode } from './types.ts';
 
 // 디시 제로파워 갤 3718 딜레이 & 계수표 (2026.09.17, 5차·6차 마스터 기준)
@@ -103,5 +103,21 @@ describe('체인 버튼', () => {
     // 롤링 커브 (벽) 버튼: 롤링 커브 뒤에서는 연계가 아니라 롤링 커브 (벽)부터
     expect(nextInChain(['a31w', 'a32'], 'a31')).toBe('a31w');
     expect(nextInChain(['a31w', 'a32'], 'a31w')).toBe('a32');
+  });
+});
+
+describe('removeWithChain', () => {
+  const seq: SkillCode[] = ['a11', 'a12', 'a13', 'a11', 'a31w', 'a32', 'b31'];
+
+  it('연계 중간 스킬을 지우면 뒤에 이어진 연계 스킬도 지운다', () => {
+    expect(removeWithChain(seq, 1)).toEqual(['a11', 'a11', 'a31w', 'a32', 'b31']);
+    expect(removeWithChain(seq, 0)).toEqual(['a11', 'a31w', 'a32', 'b31']);
+    expect(removeWithChain(seq, 4)).toEqual(['a11', 'a12', 'a13', 'a11', 'b31']);
+  });
+
+  it('연계의 마지막 스킬이나 연계가 없는 스킬은 그것만 지운다', () => {
+    expect(removeWithChain(seq, 2)).toEqual(['a11', 'a12', 'a11', 'a31w', 'a32', 'b31']);
+    expect(removeWithChain(seq, 3)).toEqual(['a11', 'a12', 'a13', 'a31w', 'a32', 'b31']);
+    expect(removeWithChain(seq, 6)).toEqual(['a11', 'a12', 'a13', 'a11', 'a31w', 'a32']);
   });
 });

@@ -442,6 +442,16 @@ export function nextInChain(chain: SkillCode[], last: SkillCode | undefined): Sk
   return next ?? chain[0];
 }
 
+/**
+ * 순서에서 i번째 스킬을 뺀다. 그 뒤에 바로 이어지는 연계 스킬(앞 스킬의 다음 연계)도 함께 뺀다:
+ * 앞 연계가 없으면 그 연계 스킬을 쓸 수 없기 때문이다
+ */
+export function removeWithChain(sequence: SkillCode[], i: number): SkillCode[] {
+  let end = i + 1;
+  while (end < sequence.length && SKILLS[sequence[end - 1]].chainNext === sequence[end]) end++;
+  return sequence.toSpliced(i, end - i);
+}
+
 export interface Preset {
   name: string;
   skills: SkillCode[];

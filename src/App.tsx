@@ -6,21 +6,22 @@ import { OptionsPanel } from './components/OptionsPanel.tsx';
 import { SkillSettings } from './components/SkillSettings.tsx';
 import { Timeline } from './components/Timeline.tsx';
 import { DEFAULT_OPTIONS, simulate } from './sim/engine.ts';
-import { CHARACTER_NAME, SKILLS } from './sim/skills.ts';
+import { CHARACTER_NAME, removeWithChain, SKILLS } from './sim/skills.ts';
 import type { EgoTrigger, SkillCode } from './sim/types.ts';
 import './App.css';
 
 /**
- * 순서가 바뀌면 에고 웨폰을 발동시킨 스킬의 위치를 맞춘다: 뒤에 붙이면 그대로, 하나를 지우면 그 스킬은 빼고 뒤는 당기고,
- * 그 밖에는 모두 지운다
+ * 순서가 바뀌면 에고 웨폰을 발동시킨 스킬의 위치를 맞춘다: 뒤에 붙이면 그대로, 이어진 스킬 몇 개를 지우면 그 스킬은
+ * 빼고 뒤는 당기고, 그 밖에는 모두 지운다
  */
 function remapEgoTriggers(triggers: EgoTrigger[], prev: SkillCode[], next: SkillCode[]): EgoTrigger[] {
   if (prev.every((c, i) => next[i] === c)) return triggers;
-  if (next.length !== prev.length - 1) return [];
+  const count = prev.length - next.length;
   const removed = prev.findIndex((c, i) => next[i] !== c);
+  if (count <= 0 || prev.slice(removed + count).some((c, i) => next[removed + i] !== c)) return [];
   return triggers
-    .filter((t) => t.seqIndex !== removed)
-    .map((t) => (t.seqIndex > removed ? { ...t, seqIndex: t.seqIndex - 1 } : t));
+    .filter((t) => t.seqIndex < removed || t.seqIndex >= removed + count)
+    .map((t) => (t.seqIndex >= removed + count ? { ...t, seqIndex: t.seqIndex - count } : t));
 }
 
 const sameTrigger = (a: EgoTrigger, b: EgoTrigger) => a.role === b.role && a.seqIndex === b.seqIndex;
@@ -109,7 +110,12 @@ function App() {
             x
           </label>
         </header>
-        <Timeline result={result} zoom={zoom} onEgoTrigger={options.egoWeapon ? toggleEgoTrigger : undefined} />
+        <Timeline
+          result={result}
+          zoom={zoom}
+          onEgoTrigger={options.egoWeapon ? toggleEgoTrigger : undefined}
+          onRemove={(i) => changeSequence(removeWithChain(sequence, i))}
+        />
         {result.lockouts.length > 0 && (
           <ul className="lockout-notes" aria-label="쉐레 캔슬 판정">
             {result.lockouts.map((l) => {

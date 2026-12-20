@@ -47,6 +47,8 @@ interface Props {
   zoom: number;
   /** 에고 웨폰이 켜져 있으면: 본체·어시스트 스킬을 누를 때 그 스킬을 발동 스킬로 넣거나 뺀다 */
   onEgoTrigger?: (t: EgoTrigger) => void;
+  /** 본체 스킬을 우클릭하면 그 스킬과 뒤에 이어지는 연계 스킬을 순서에서 뺀다 (입력 순서에서의 위치) */
+  onRemove?: (seqIndex: number) => void;
 }
 
 const EGO_NOTE: Record<EgoTriggerResult['status'], string> = {
@@ -73,7 +75,7 @@ const laneOf = (a: TimelineAction) => LANES.findIndex((l) => l.roles.includes(a.
 const covers = (a: TimelineAction, t: number) => a.start <= t && t < a.end;
 const inQueue = (q: QueuedAssist, t: number) => q.from <= t && t < q.to;
 
-export function Timeline({ result, zoom, onEgoTrigger }: Props) {
+export function Timeline({ result, zoom, onEgoTrigger, onRemove }: Props) {
   const scale = BASE_SCALE * zoom;
   const [hover, setHover] = useState<Hover | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -147,6 +149,9 @@ export function Timeline({ result, zoom, onEgoTrigger }: Props) {
     return by ? { role: 'assist', seqIndex: by.seqIndex! } : undefined;
   };
 
+  const chains = chainGroups(result.actions);
+  const inChain = new Set(chains.flat().map((a) => a.id));
+
   const lockoutClass = (a: TimelineAction) => {
     const l = ctx.lockoutBy.get(a.id);
     if (!l) return null;
@@ -219,6 +224,14 @@ export function Timeline({ result, zoom, onEgoTrigger }: Props) {
                         style={{ left: x(a.start - a.cooldownWait!), width: Math.max(2, x(a.cooldownWait!)) }}
                       />
                     ))}
+                {lane.roles.includes('main') &&
+                  chains.map((g) => (
+                    <div
+                      key={`chain${g[0].id}`}
+                      className={`chain-frame char-${g[0].character}`}
+                      style={{ left: x(g[0].start), width: x(g.at(-1)!.end - g[0].start) + BORDER_OVERLAP }}
+                    />
+                  ))}
                 {result.actions
                   .filter((a) => lane.roles.includes(a.role))
                   .map((a) => {
@@ -226,16 +239,27 @@ export function Timeline({ result, zoom, onEgoTrigger }: Props) {
                     const ego = egoBy.get(a.id);
                     const trigger = onEgoTrigger && egoTriggerOf(a);
                     const pick = trigger && onEgoTrigger;
+                    const removable = onRemove && a.role === 'main' && a.seqIndex !== undefined;
                     return (
                       <div
                         key={a.id}
                         onClick={pick ? () => pick(trigger) : undefined}
+                        onContextMenu={
+                          removable
+                            ? (e) => {
+                                e.preventDefault();
+                                setHover(null);
+                                onRemove(a.seqIndex!);
+                              }
+                            : undefined
+                        }
                         className={[
                           'block',
                           `role-${a.role}`,
                           `char-${a.character}`,
                           a.canceled && 'canceled',
                           a.cutByTag && 'cut-by-tag',
+                          inChain.has(a.id) && 'in-chain',
 
                           lockoutClass(a),
                           trigger && 'ego-pickable',
@@ -316,6 +340,7 @@ export function Timeline({ result, zoom, onEgoTrigger }: Props) {
             extras={result.extraAttacks.filter((e) => nearExtra(e, hover.t))}
             egoBy={egoBy}
             canPick={(a) => onEgoTrigger !== undefined && egoTriggerOf(a) !== undefined}
+            canRemove={(a) => onRemove !== undefined && a.role === 'main' && a.seqIndex !== undefined}
             ctx={ctx}
           />
         </div>
@@ -332,6 +357,7 @@ function HoverDetails({
   extras,
   egoBy,
   canPick,
+  canRemove,
   ctx,
 }: {
   result: SimResult;
@@ -340,6 +366,7 @@ function HoverDetails({
   extras: ExtraAttack[];
   egoBy: Map<number, EgoTriggerResult>;
   canPick: (a: TimelineAction) => boolean;
+  canRemove: (a: TimelineAction) => boolean;
   ctx: NoteContext;
 }) {
   const cycle = result.cycles.find((p) => p.start <= t && t < p.tagOut);
@@ -396,6 +423,11 @@ function HoverDetails({
           {canPick(a) && (
             <div className="tip-note">눌러서 에고 웨폰 발동 스킬로 {egoBy.has(a.id) ? '취소' : '지정'}</div>
           )}
+          {canRemove(a) && (
+            <div className="tip-note">
+              우클릭해서 순서에서 빼기{chainFollows(result, a) && ' (뒤에 이어진 연계 스킬도 함께)'}
+            </div>
+          )}
         </div>
       ))}
       {queued.map((q) => (
@@ -409,6 +441,28 @@ function HoverDetails({
       )}
     </>
   );
+}
+
+/**
+ * 본체 동작을 연계 묶음으로 나눈다: 순서에서 바로 앞 스킬의 다음 연계인 스킬은 앞 스킬과 같은 묶음.
+ * 스킬이 둘 이상인 묶음만 돌려준다
+ */
+function chainGroups(actions: TimelineAction[]): TimelineAction[][] {
+  const main = actions.filter((a) => a.role === 'main').sort((a, b) => a.seqIndex! - b.seqIndex!);
+  const groups: TimelineAction[][] = [];
+  main.forEach((a, i) => {
+    const prev = main[i - 1];
+    const linked = prev?.skill !== undefined && a.skill !== undefined && SKILLS[prev.skill].chainNext === a.skill;
+    if (linked) groups.at(-1)!.push(a);
+    else groups.push([a]);
+  });
+  return groups.filter((g) => g.length > 1);
+}
+
+/** 순서에서 이 본체 동작 바로 뒤의 스킬이 이 스킬의 다음 연계인지 */
+function chainFollows(result: SimResult, a: TimelineAction): boolean {
+  const next = result.actions.find((n) => n.role === 'main' && n.seqIndex === a.seqIndex! + 1);
+  return a.skill !== undefined && next?.skill !== undefined && SKILLS[a.skill].chainNext === next.skill;
 }
 
 const seconds = (ms: number) => `${Number((ms / 1000).toFixed(2))}`;
