@@ -427,11 +427,13 @@ details.panel > summary {
 
 .block.char-alpha {
   --c: #6b8fe8;
+  --c-strong: var(--alpha);
   --c-soft: #edf2ff;
 }
 
 .block.char-beta {
   --c: #e89a6b;
+  --c-strong: var(--beta);
   --c-soft: #fff3eb;
 }
 
@@ -739,6 +741,11 @@ td.notes {
   outline-offset: -1px;
 }
 
+/* 어시스트 줄(어시스트·대기·큐)은 본체와 구분되게 그 캐릭터 색으로 강조한다 */
+.lane.with-queue .block.hovered {
+  outline-color: var(--c-strong, var(--focus));
+}
+
 .timeline-tip {
   position: fixed;
   top: 0;
@@ -952,12 +959,29 @@ details.advanced > summary {
 }
 
 .extra-hit.hovered {
-  outline: 2px solid var(--focus);
+  outline: 2px solid var(--c, var(--focus));
   outline-offset: 1px;
 }
 
-.tip-action.tip-extra {
-  --c: #c9a227;
+/* 추가타 색: 아이콘의 주된 색. 흰 바탕에서 보이도록 조금 진하게 */
+.src-rhinne {
+  --c: #ccb41a;
+}
+
+.src-sfAlpha {
+  --c: #5f95eb;
+}
+
+.src-sfBeta {
+  --c: #ef5a74;
+}
+
+.src-egoAlpha {
+  --c: #3a9ce8;
+}
+
+.src-egoBeta {
+  --c: #d4483e;
 }
 
 /* 에고 웨폰: 켜져 있으면 본체·어시스트 스킬을 눌러 발동 스킬을 고른다 */

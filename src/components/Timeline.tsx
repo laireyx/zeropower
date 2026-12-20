@@ -314,6 +314,7 @@ export function Timeline({ result, zoom, onEgoTrigger, onRemove }: Props) {
                   key={i}
                   className={[
                     'extra-hit',
+                    `src-${e.source}`,
                     `extra-${e.source === 'sfAlpha' || e.source === 'sfBeta' ? 'flash' : e.source === 'rhinne' ? 'rhinne' : 'ego'}`,
                     hover && nearExtra(e, hover.t) && 'hovered',
                   ]
@@ -473,7 +474,7 @@ function ExtraDetails({ e, ctx }: { e: ExtraAttack; ctx: NoteContext }) {
   const what = e.character ? `공격 ${e.hit}회째` : e.hit !== undefined ? `폭파 검격 ${e.hit}회째` : '추가 타격';
   const name = BUFFS[e.source].name;
   return (
-    <div className="tip-action tip-extra">
+    <div className={`tip-action tip-extra src-${e.source}`}>
       <div className="tip-head">
         <SkillIcon code={e.source} size={18} />
         <strong>{name}</strong>
