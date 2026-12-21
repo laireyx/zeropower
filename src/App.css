@@ -368,7 +368,7 @@ details.panel > summary {
 .lane-label {
   position: sticky;
   left: 0;
-  z-index: 3;
+  z-index: 4; /* 가로로 스크롤할 때 연계 묶음 테두리(3)도 가린다 */
   display: flex;
   align-items: center;
   padding-left: 12px;
