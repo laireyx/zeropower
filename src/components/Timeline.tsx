@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, MouseEvent } from 'react';
-import { BUFFS, CHARACTER_NAME, EGO_CODE, SKILLS } from '../sim/skills.ts';
+import { BUFFS, chainSets, CHARACTER_NAME, EGO_CODE, SKILLS } from '../sim/skills.ts';
 import type {
   ActionRole,
   EgoTrigger,
@@ -446,19 +446,14 @@ function HoverDetails({
 }
 
 /**
- * 본체 동작을 연계 묶음으로 나눈다: 순서에서 바로 앞 스킬의 다음 연계인 스킬은 앞 스킬과 같은 묶음.
- * 스킬이 둘 이상인 묶음만 돌려준다
+ * 본체 동작을 연계 묶음으로 나눈다 (1타만 써도 한 묶음).
+ * 공용 스킬(쉐도우 레인)은 연계가 없어서 묶지 않는다
  */
 function chainGroups(actions: TimelineAction[]): TimelineAction[][] {
   const main = actions.filter((a) => a.role === 'main').sort((a, b) => a.seqIndex! - b.seqIndex!);
-  const groups: TimelineAction[][] = [];
-  main.forEach((a, i) => {
-    const prev = main[i - 1];
-    const linked = prev?.skill !== undefined && a.skill !== undefined && SKILLS[prev.skill].chainNext === a.skill;
-    if (linked) groups.at(-1)!.push(a);
-    else groups.push([a]);
-  });
-  return groups.filter((g) => g.length > 1);
+  return chainSets(main.map((a) => a.skill!))
+    .map((set) => set.map((i) => main[i]))
+    .filter((g) => SKILLS[g[0].skill!].character !== undefined);
 }
 
 /** 순서에서 이 본체 동작 바로 뒤의 스킬이 이 스킬의 다음 연계인지 */

@@ -546,11 +546,19 @@ export function removeWithChain(sequence: SkillCode[], i: number): SkillCode[] {
   return sequence.toSpliced(i, end - i);
 }
 
+/** 순서를 연계로 바로 이어진 스킬끼리 묶는다. 묶음마다 순서에서의 위치를 돌려주고, 연계가 없는 스킬은 혼자 한 묶음 */
+export function chainSets(sequence: SkillCode[]): number[][] {
+  const sets: number[][] = [];
+  sequence.forEach((code, i) => {
+    if (i > 0 && SKILLS[sequence[i - 1]].chainNext === code) sets.at(-1)!.push(i);
+    else sets.push([i]);
+  });
+  return sets;
+}
+
 /** 순서 끝에 연계로 이어진 스킬 한 세트를 뺀다 (지우기 버튼 Ctrl+클릭). 도중까지 넣은 체인이면 넣은 만큼만 */
 export function removeLastChain(sequence: SkillCode[]): SkillCode[] {
-  let start = Math.max(sequence.length - 1, 0);
-  while (start > 0 && SKILLS[sequence[start - 1]].chainNext === sequence[start]) start--;
-  return sequence.slice(0, start);
+  return sequence.slice(0, chainSets(sequence).at(-1)?.[0] ?? 0);
 }
 
 export interface Preset {

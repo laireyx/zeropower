@@ -3,6 +3,7 @@ import {
   appendPreset,
   baseSkill,
   CHAIN_ROOT,
+  chainSets,
   cycleTerm,
   lastForChain,
   nextInChain,
@@ -137,6 +138,14 @@ describe('체인 버튼', () => {
     expect(restOfChain(mun, 'a13')).toEqual(mun);
     expect(restOfChain(['a31w', 'a32'], 'a31')).toEqual(['a31w', 'a32']);
     expect(restOfChain(['sr'], 'sr')).toEqual(['sr']);
+  });
+
+  it('순서를 연계로 이어진 세트로 묶는다', () => {
+    expect(chainSets([])).toEqual([]);
+    expect(chainSets(['a11', 'a12', 'a13', 'a11', 'a12', 'sr'])).toEqual([[0, 1, 2], [3, 4], [5]]);
+    expect(chainSets(['a31', 'a31w', 'a32'])).toEqual([[0], [1, 2]]);
+    // 떨어진 설치와 폭파는 따로
+    expect(chainSets(['sfAlpha', 'a11', 'sfAlpha2', 'sfAlpha', 'sfAlpha2'])).toEqual([[0], [1], [2], [3, 4]]);
   });
 
   it('지우기 Ctrl+클릭은 끝에 이어진 연계 한 세트를 지운다', () => {

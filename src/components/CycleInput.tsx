@@ -3,6 +3,7 @@ import { skillDelay } from '../sim/engine.ts';
 import {
   appendPreset,
   BUFFS,
+  chainSets,
   cycleTerm,
   EGO_SUMMARY,
   isPlant,
@@ -118,6 +119,38 @@ export function CycleInput({
     return null;
   };
 
+  /** 순서의 i번째 스킬 */
+  const sequenceItem = (i: number) => {
+    const code = sequence[i];
+    const a = mainBySeq.get(i);
+    const lockout = a && lockoutBy.get(a.id);
+    const className = [
+      'sequence-item',
+      a?.cooldownWait && 'cooldown-wait',
+      lockout && lockoutOk(lockout) && 'lockout-ok',
+      lockout && lockoutFailed(lockout) && 'lockout-fail',
+    ]
+      .filter(Boolean)
+      .join(' ');
+    return (
+      <li>
+        <button
+          type="button"
+          className={className}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            onChange(removeWithChain(sequence, i));
+          }}
+          title={`${SKILLS[code].name}${a ? `\n${fmtInt(a.start)}ms 시전 · 딜레이 ${a.naturalEnd - a.start}ms` : ''}${a?.cooldownWait ? `\n쿨타임이 돌 때까지 ${fmtInt(a.cooldownWait)}ms 기다림` : ''}${lockout ? `\n${lockoutText(lockout)}` : ''}\n우클릭해서 삭제${SKILLS[code].chainNext !== undefined && SKILLS[code].chainNext === sequence[i + 1] ? ' (뒤에 이어진 연계 스킬도 함께)' : ''}`}
+          aria-label={`${i + 1}번째 ${SKILLS[code].name}, 우클릭해서 삭제`}
+        >
+          <SkillIcon code={code} />
+          <small>{a ? a.naturalEnd - a.start : ''}</small>
+        </button>
+      </li>
+    );
+  };
+
   /** 태그마다 사이클 용어 (예: 윈문윈롤 + 휠브휠브어) */
   const term = result.cycles
     .map((c) => cycleTerm(sequence.slice(c.firstIndex, c.firstIndex + c.skillCount)))
@@ -222,38 +255,27 @@ export function CycleInput({
             {sequence.length === 0 && (
               <li className="sequence-empty">스킬 클릭으로 추가(Ctrl + 클릭시 콤비네이션 스킬 전부 추가)</li>
             )}
-            {sequence.map((code, i) => {
-              const a = mainBySeq.get(i);
-              const lockout = a && lockoutBy.get(a.id);
-              const className = [
-                'sequence-item',
-                a?.cooldownWait && 'cooldown-wait',
-                lockout && lockoutOk(lockout) && 'lockout-ok',
-                lockout && lockoutFailed(lockout) && 'lockout-fail',
-              ]
-                .filter(Boolean)
-                .join(' ');
-              return (
-                <Fragment key={i}>
-                  {dividerBefore(i)}
-                  <li>
-                    <button
-                      type="button"
-                      className={className}
-                      onContextMenu={(e) => {
-                        e.preventDefault();
-                        onChange(removeWithChain(sequence, i));
-                      }}
-                      title={`${SKILLS[code].name}${a ? `\n${fmtInt(a.start)}ms 시전 · 딜레이 ${a.naturalEnd - a.start}ms` : ''}${a?.cooldownWait ? `\n쿨타임이 돌 때까지 ${fmtInt(a.cooldownWait)}ms 기다림` : ''}${lockout ? `\n${lockoutText(lockout)}` : ''}\n우클릭해서 삭제${SKILLS[code].chainNext !== undefined && SKILLS[code].chainNext === sequence[i + 1] ? ' (뒤에 이어진 연계 스킬도 함께)' : ''}`}
-                      aria-label={`${i + 1}번째 ${SKILLS[code].name}, 우클릭해서 삭제`}
-                    >
-                      <SkillIcon code={code} />
-                      <small>{a ? a.naturalEnd - a.start : ''}</small>
-                    </button>
+            {chainSets(sequence).map((set) => (
+              <Fragment key={set[0]}>
+                {dividerBefore(set[0])}
+                {/* 1타만 넣어도 바로 묶는다. 공용 스킬(쉐도우 레인)은 연계도 캐릭터 색도 없어서 묶지 않는다 */}
+                {SKILLS[sequence[set[0]]].character === undefined ? (
+                  sequenceItem(set[0])
+                ) : (
+                  <li className={`sequence-chain char-${SKILLS[sequence[set[0]]].character}`}>
+                    <ol aria-label="연계">
+                      {set.map((i) => (
+                        <Fragment key={i}>
+                          {/* 어시스트 구간은 연계 도중에도 끝난다 */}
+                          {i !== set[0] && dividerBefore(i)}
+                          {sequenceItem(i)}
+                        </Fragment>
+                      ))}
+                    </ol>
                   </li>
-                </Fragment>
-              );
-            })}
+                )}
+              </Fragment>
+            ))}
           </ol>
         </div>
         <div className="sequence-actions">

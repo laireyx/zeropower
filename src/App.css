@@ -233,7 +233,7 @@ details.panel > summary {
   display: flex;
   flex-wrap: wrap;
   align-items: stretch;
-  gap: 6px 0;
+  gap: 6px 2px;
   min-height: 52px;
   margin: 0;
   padding: 0;
@@ -244,6 +244,34 @@ details.panel > summary {
   align-self: center;
   font-size: 13px;
   color: var(--muted);
+}
+
+/* 연계로 이어진 한 세트. 테두리와 안쪽 여백만큼 쉐도우 레인도 위아래로 띄워 아이콘 높이를 맞춘다 */
+.sequence > li:not(.divider, .sequence-empty, .sequence-chain) {
+  padding: 4px 0;
+}
+
+.sequence-chain {
+  padding: 2px;
+  border: 2px solid var(--c);
+  border-radius: 8px;
+}
+
+.sequence-chain.char-alpha {
+  --c: var(--alpha);
+}
+
+.sequence-chain.char-beta {
+  --c: var(--beta);
+}
+
+.sequence-chain ol {
+  display: flex;
+  align-items: stretch;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .sequence-item {
@@ -457,7 +485,7 @@ details.panel > summary {
   --c-soft: #fff3eb;
 }
 
-/* 연계 묶음: 본체 줄에서 이어진 연계 스킬을 진한 테두리로 묶는다. 블록보다 위아래로 조금 크다 */
+/* 연계 묶음: 본체 줄에서 이어진 연계 스킬을 진한 테두리로 묶는다 (1타만 써도). 블록보다 위아래로 조금 크다 */
 .chain-frame {
   position: absolute;
   top: 3px;
