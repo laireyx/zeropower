@@ -529,6 +529,11 @@ export function nextInChain(chain: SkillCode[], last: SkillCode | undefined): Sk
   return next ?? chain[0];
 }
 
+/** 체인 버튼을 Ctrl+클릭했을 때 넣을 스킬들: nextInChain부터 체인 끝까지. 도중까지 넣은 체인이면 남은 연계만 */
+export function restOfChain(chain: SkillCode[], last: SkillCode | undefined): SkillCode[] {
+  return chain.slice(chain.indexOf(nextInChain(chain, last)));
+}
+
 /**
  * 순서에서 i번째 스킬을 뺀다. 그 뒤에 바로 이어지는 연계 스킬(앞 스킬의 다음 연계)도 함께 뺀다:
  * 앞 연계가 없으면 그 연계 스킬을 쓸 수 없기 때문이다
@@ -539,6 +544,13 @@ export function removeWithChain(sequence: SkillCode[], i: number): SkillCode[] {
   let end = i + 1;
   while (end < sequence.length && SKILLS[sequence[end - 1]].chainNext === sequence[end]) end++;
   return sequence.toSpliced(i, end - i);
+}
+
+/** 순서 끝에 연계로 이어진 스킬 한 세트를 뺀다 (지우기 버튼 Ctrl+클릭). 도중까지 넣은 체인이면 넣은 만큼만 */
+export function removeLastChain(sequence: SkillCode[]): SkillCode[] {
+  let start = Math.max(sequence.length - 1, 0);
+  while (start > 0 && SKILLS[sequence[start - 1]].chainNext === sequence[start]) start--;
+  return sequence.slice(0, start);
 }
 
 export interface Preset {

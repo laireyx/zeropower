@@ -8,8 +8,10 @@ import {
   nextInChain,
   PALETTE,
   PRESETS,
+  removeLastChain,
   removeSkill,
   removeWithChain,
+  restOfChain,
   SKILLS,
 } from './skills.ts';
 import type { ShadowFlash, SkillCode } from './types.ts';
@@ -122,6 +124,33 @@ describe('체인 버튼', () => {
     // 롤링 커브 (벽) 버튼: 롤링 커브 뒤에서는 연계가 아니라 롤링 커브 (벽)부터
     expect(nextInChain(['a31w', 'a32'], 'a31')).toBe('a31w');
     expect(nextInChain(['a31w', 'a32'], 'a31w')).toBe('a32');
+  });
+
+  it('Ctrl+클릭은 다음 연계부터 체인 끝까지', () => {
+    const mun: SkillCode[] = ['a11', 'a12', 'a13'];
+    expect(restOfChain(mun, undefined)).toEqual(mun);
+    expect(restOfChain(mun, 'a41')).toEqual(mun);
+    // 도중까지 넣었으면 남은 연계만
+    expect(restOfChain(mun, 'a11')).toEqual(['a12', 'a13']);
+    expect(restOfChain(mun, 'a12')).toEqual(['a13']);
+    // 체인 끝까지 썼으면 처음부터 다시
+    expect(restOfChain(mun, 'a13')).toEqual(mun);
+    expect(restOfChain(['a31w', 'a32'], 'a31')).toEqual(['a31w', 'a32']);
+    expect(restOfChain(['sr'], 'sr')).toEqual(['sr']);
+  });
+
+  it('지우기 Ctrl+클릭은 끝에 이어진 연계 한 세트를 지운다', () => {
+    expect(removeLastChain(['a41', 'a11', 'a12', 'a13'])).toEqual(['a41']);
+    // 같은 체인을 이어 썼으면 마지막 세트만
+    expect(removeLastChain(['a11', 'a12', 'a13', 'a11', 'a12', 'a13'])).toEqual(['a11', 'a12', 'a13']);
+    // 도중까지 넣은 체인은 넣은 만큼만
+    expect(removeLastChain(['a11', 'a12', 'a13', 'a11', 'a12'])).toEqual(['a11', 'a12', 'a13']);
+    expect(removeLastChain(['a11', 'a31w', 'a32'])).toEqual(['a11']);
+    expect(removeLastChain(['a11', 'a12', 'sr'])).toEqual(['a11', 'a12']);
+    // 설치와 떨어진 폭파는 폭파만
+    expect(removeLastChain(['sfAlpha', 'a11', 'sfAlpha2'])).toEqual(['sfAlpha', 'a11']);
+    expect(removeLastChain(['a11'])).toEqual([]);
+    expect(removeLastChain([])).toEqual([]);
   });
 });
 

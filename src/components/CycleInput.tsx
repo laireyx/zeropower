@@ -1,4 +1,5 @@
 import { Fragment } from 'react';
+import { skillDelay } from '../sim/engine.ts';
 import {
   appendPreset,
   BUFFS,
@@ -6,13 +7,13 @@ import {
   EGO_SUMMARY,
   isPlant,
   lastForChain,
-  nextInChain,
   PALETTE,
   PRESETS,
+  removeLastChain,
   removeWithChain,
+  restOfChain,
   SKILLS,
 } from '../sim/skills.ts';
-import { skillDelay } from '../sim/engine.ts';
 import type { ShadowFlash, SimResult, SkillCode, SkillOverrides } from '../sim/types.ts';
 import { delayText, fmtInt, lockoutFailed, lockoutOk, lockoutText } from './describe.ts';
 import { SkillIcon } from './SkillIcon.tsx';
@@ -39,8 +40,9 @@ interface Props {
 /** 프리셋 줄: 알파, 베타 */
 const PRESET_ROWS = [PRESETS.alpha, PRESETS.beta];
 
-/** 체인 버튼 툴팁: 체인의 스킬마다 딜레이·쿨타임, 다음에 들어갈 스킬은 ▶ */
-function chainTitle(chain: SkillCode[], next: SkillCode, skillOverrides: SkillOverrides | undefined): string {
+/** 체인 버튼 툴팁: 체인의 스킬마다 딜레이·쿨타임, 다음에 들어갈 스킬은 ▶. rest는 Ctrl+클릭하면 들어갈 스킬들 */
+function chainTitle(chain: SkillCode[], rest: SkillCode[], skillOverrides: SkillOverrides | undefined): string {
+  const next = rest[0];
   const lines = chain.map((code) => {
     const def = SKILLS[code];
     const cooldown = def.cooldown ? `, 재사용 대기시간 ${def.cooldown / 1000}초` : '';
@@ -59,7 +61,8 @@ function chainTitle(chain: SkillCode[], next: SkillCode, skillOverrides: SkillOv
   const flash = isPlant(chain[0])
     ? '\n설치한 뒤 다른 스킬을 써도 다음은 폭파. 설치와 폭파 검격 3회가 래피드 타임을 일으킴'
     : '';
-  return `${lines.join('\n')}${common}${variant}${flash}\n누르면 ${SKILLS[next].name} 추가`;
+  const all = rest.length > 1 ? `\nCtrl+클릭하면 ${rest.map((code) => SKILLS[code].name).join(' → ')} 모두 추가` : '';
+  return `${lines.join('\n')}${common}${variant}${flash}\n누르면 ${SKILLS[next].name} 추가${all}`;
 }
 
 /** 쉐도우 플래시 버튼: 꺼짐 → 알파 → 베타 → 꺼짐 */
@@ -127,14 +130,15 @@ export function CycleInput({
           <div key={ci} className="palette-group">
             {chains.map((chain) => {
               // 버튼은 상태 없이 순서만 보고 다음 연계를 정한다
-              const next = nextInChain(chain, lastForChain(chain, sequence));
+              const rest = restOfChain(chain, lastForChain(chain, sequence));
+              const next = rest[0];
               return (
                 <button
                   key={chain[0]}
                   type="button"
                   className="icon-button chain-button"
-                  onClick={() => onChange([...sequence, next])}
-                  title={chainTitle(chain, next, skillOverrides)}
+                  onClick={(e) => onChange([...sequence, ...(e.ctrlKey ? rest : [next])])}
+                  title={chainTitle(chain, rest, skillOverrides)}
                   aria-label={`${SKILLS[next].name} 추가`}
                 >
                   {/* (벽) 버튼은 다음 연계(롤링 어썰터)를 보여 줄 때도 표시를 남긴다 */}
@@ -215,7 +219,9 @@ export function CycleInput({
             </p>
           )}
           <ol className="sequence" aria-label="스킬 순서">
-            {sequence.length === 0 && <li className="sequence-empty">위의 스킬을 눌러 순서를 만드세요</li>}
+            {sequence.length === 0 && (
+              <li className="sequence-empty">스킬 클릭으로 추가(Ctrl + 클릭시 콤비네이션 스킬 전부 추가)</li>
+            )}
             {sequence.map((code, i) => {
               const a = mainBySeq.get(i);
               const lockout = a && lockoutBy.get(a.id);
@@ -254,9 +260,9 @@ export function CycleInput({
           <button
             type="button"
             className="text-button"
-            onClick={() => onChange(sequence.slice(0, -1))}
+            onClick={(e) => onChange(e.ctrlKey ? removeLastChain(sequence) : sequence.slice(0, -1))}
             disabled={sequence.length === 0}
-            title="마지막 스킬 지우기"
+            title={'마지막 스킬 지우기\nCtrl+클릭하면 마지막 연계 한 세트 지우기'}
           >
             지우기
           </button>
