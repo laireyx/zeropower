@@ -256,6 +256,7 @@ details.panel > summary {
   border-radius: 6px;
   background: transparent;
   line-height: 1;
+  cursor: default;
 }
 
 .sequence-item small {

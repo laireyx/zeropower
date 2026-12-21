@@ -616,7 +616,7 @@ export function cycleTerm(skills: SkillCode[]): string {
     const first = skills[i];
     const letter = CHAIN_TERM[baseSkill(first)];
     if (letter === undefined) {
-      // 앞 연계를 지워서 체인 중간부터 시작하는 스킬은 스킬 이름으로
+      // 체인 중간부터 시작하는 스킬은 스킬 이름으로
       term += SINGLE_TERM[first] ?? SKILLS[first].short;
       continue;
     }

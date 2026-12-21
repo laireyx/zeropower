@@ -9,7 +9,7 @@ import {
   nextInChain,
   PALETTE,
   PRESETS,
-  removeSkill,
+  removeWithChain,
   SKILLS,
 } from '../sim/skills.ts';
 import { skillDelay } from '../sim/engine.ts';
@@ -234,9 +234,12 @@ export function CycleInput({
                     <button
                       type="button"
                       className={className}
-                      onClick={() => onChange(removeSkill(sequence, i))}
-                      title={`${SKILLS[code].name}${a ? `\n${fmtInt(a.start)}ms 시전 · 딜레이 ${a.naturalEnd - a.start}ms` : ''}${a?.cooldownWait ? `\n쿨타임이 돌 때까지 ${fmtInt(a.cooldownWait)}ms 기다림` : ''}${lockout ? `\n${lockoutText(lockout)}` : ''}\n눌러서 삭제`}
-                      aria-label={`${i + 1}번째 ${SKILLS[code].name} 삭제`}
+                      onContextMenu={(e) => {
+                        e.preventDefault();
+                        onChange(removeWithChain(sequence, i));
+                      }}
+                      title={`${SKILLS[code].name}${a ? `\n${fmtInt(a.start)}ms 시전 · 딜레이 ${a.naturalEnd - a.start}ms` : ''}${a?.cooldownWait ? `\n쿨타임이 돌 때까지 ${fmtInt(a.cooldownWait)}ms 기다림` : ''}${lockout ? `\n${lockoutText(lockout)}` : ''}\n우클릭해서 삭제${SKILLS[code].chainNext !== undefined && SKILLS[code].chainNext === sequence[i + 1] ? ' (뒤에 이어진 연계 스킬도 함께)' : ''}`}
+                      aria-label={`${i + 1}번째 ${SKILLS[code].name}, 우클릭해서 삭제`}
                     >
                       <SkillIcon code={code} />
                       <small>{a ? a.naturalEnd - a.start : ''}</small>
