@@ -178,9 +178,15 @@ details.panel > summary {
 }
 
 .palette-presets {
-  display: flex;
-  gap: 2px;
   margin-left: auto;
+}
+
+/* 알파, 베타 한 줄씩 */
+.preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 2px;
 }
 
 /* 버프 */
@@ -209,8 +215,21 @@ details.panel > summary {
   border-top: 1px solid var(--border);
 }
 
-.sequence {
+.sequence-main {
   flex: 1;
+  min-width: 0;
+}
+
+/* 사이클 용어 (윈문윈롤 + 휠브휠브어) */
+.cycle-term {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.sequence {
   display: flex;
   flex-wrap: wrap;
   align-items: stretch;

@@ -435,15 +435,14 @@ describe('쉐도우 레인', () => {
     expect(notLast.lockouts[0].tagAt).toBeUndefined();
   });
 
-  it('재사용 대기시간 300초는 래피드 타임으로 줄지 않는다', () => {
-    for (const rhinne of [false, true]) {
-      const o = { ...BASE, rhinne };
-      const ready = new Map<SkillCode, number>();
-      applySkillUse(ready, 'sr', 0, o);
-      applySkillUse(ready, 'a11', 100, o);
-      applySkillUse(ready, 'a41', 200, o);
-      expect(ready.get('sr')).toBe(300000);
-    }
+  it('재사용 대기시간이 없어서 다시 써도 기다리지 않는다', () => {
+    const mains = pick(run(['sr', 'a11', 'sr']), 'main');
+    expect(mains.map((a) => [a.skill, a.start])).toEqual([
+      ['sr', 0],
+      ['a11', 3300],
+      ['sr', 3690],
+    ]);
+    expect(mains.every((a) => !a.cooldownWait)).toBe(true);
   });
 });
 

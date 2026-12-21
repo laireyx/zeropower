@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+  appendPreset,
   baseSkill,
   CHAIN_ROOT,
+  cycleTerm,
   lastForChain,
   nextInChain,
   PALETTE,
+  PRESETS,
   removeSkill,
   removeWithChain,
   SKILLS,
@@ -140,6 +143,35 @@ describe('쉐도우 플래시 버튼', () => {
     expect(removeWithChain(seq, 3)).toEqual(['sfAlpha', 'a11', 'sfAlpha2']);
     expect(removeSkill(seq, 2)).toEqual(['sfAlpha', 'a11', 'sfAlpha', 'sfAlpha2']);
     expect(removeSkill(['sfAlpha', 'sfAlpha', 'sfAlpha2'], 0)).toEqual(['sfAlpha', 'sfAlpha2']);
+  });
+});
+
+describe('프리셋', () => {
+  it('쉐도우 플래시는 이미 설치했으면 폭파로 들어간다', () => {
+    const wheel = PRESETS.beta.find((p) => p.name === '휠브휠브쉐플')!;
+    const rain = PRESETS.beta.find((p) => p.name === '휠브휠쉐플휠기쉐')!;
+    const seq = [wheel, PRESETS.alpha[0], rain, wheel].reduce<SkillCode[]>(appendPreset, []);
+    expect(seq.filter((c) => c.startsWith('sf'))).toEqual(['sfBeta', 'sfBeta2', 'sfBeta']);
+  });
+});
+
+describe('사이클 용어', () => {
+  it('프리셋의 용어는 프리셋 이름과 같다', () => {
+    for (const p of [...PRESETS.alpha, ...PRESETS.beta]) expect(cycleTerm(p.skills)).toBe(p.name);
+  });
+
+  it.each<[string, SkillCode[]]>([
+    ['휠브휠스', ['b31', 'b32', 'b41', 'b42', 'b43', 'b31', 'b32', 'b21', 'b22']],
+    ['윈플문피', ['a41', 'a42', 'a43', 'a21', 'a22', 'a11', 'a12']],
+    // 롤링 커브 (벽)도 같은 스킬
+    ['롤롤1타윈1타윈2타', ['a31w', 'a32', 'a31w', 'a41', 'a41', 'a42']],
+    ['문1타프기점휠1타', ['a11', 'b21', 'b41', 'b41', 'b42', 'b31']],
+    ['쉐플문쉐플', ['sfAlpha', 'a11', 'a12', 'a13', 'sfAlpha2']],
+    ['쉐플쉐플', ['sfBeta', 'sfBeta2']],
+    // 연계 앞을 지운 스킬
+    ['문1타쉐도우', ['a11', 'a13']],
+  ])('%s', (term, skills) => {
+    expect(cycleTerm(skills)).toBe(term);
   });
 });
 

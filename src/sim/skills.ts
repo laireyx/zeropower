@@ -6,7 +6,7 @@
  * 어시스트 대응: jj9810/zero-skill-simulator
  * 재사용 대기시간: maplestory.io KMS 389 스킬 데이터 (6차 이전 기본 스킬 값)
  * 래피드 타임 감소량: 최신 값 5.2초 (KMS 389 데이터는 4초)
- * 쉐도우 레인: 계수·쿨타임은 KMS 389 데이터, 후딜 3,300ms는 사용자 확인 (2026-12-07)
+ * 쉐도우 레인: 계수는 KMS 389 데이터, 후딜 3,300ms는 사용자 확인 (2026-12-07), 쿨타임은 두지 않음 (사용자 결정, 2026-12-21)
  * 쉐도우 플래시: 딜레이는 KMS 클라이언트의 동작 길이 (2026-12-21), 쿨타임은 KMS 389 데이터
  * 자세한 출처는 docs/references.md 참고.
  */
@@ -352,9 +352,7 @@ export const SKILLS: Record<SkillCode, SkillDef> = {
     name: '쉐도우 레인',
     short: '쉐레',
     skillId: 100001283,
-    cooldown: 300000,
-    // 래피드 타임 적용 여부는 확인 안 됨. 300초 스킬이라 줄지 않는 쪽으로 둔다
-    rapidTime: false,
+    // 원래 300초지만 재사용 대기시간을 바로 초기화해서 쓸 수 있으므로 쿨타임 없음(0ms)으로 둔다 (사용자 결정, 2026-12-21)
     // 후딜 동안 조작불능. 3,300ms (사용자 확인, 2026-12-07. 전에는 측정값이 없어 임시 4초)
     delay: { normal: 3300 },
     lockout: true,
@@ -552,6 +550,7 @@ export interface Preset {
  * 체인 한 개를 한 글자로: 윈 = 윈드 커터 → 윈드 스트라이크 → 스톰 브레이크, 문 = 문 스트라이크 → 피어스 → 쉐도우,
  * 롤 = 롤링 커브 → 롤링 어썰터, 휠 = 터닝 드라이브 → 휠 윈드, 브 = 기가 크래시 → 점핑 크래시 → 어스 브레이크,
  * 어 = 어퍼 슬래시 → 파워 스텀프. 끝의 쉐 = 쉐도우 레인 (쉐레 캔슬)
+ * 기 = 기가 크래시 1타, 쉐플 = 쉐도우 플래시 설치 (이미 설치했으면 폭파, appendPreset)
  */
 export const PRESETS: Record<Character, Preset[]> = {
   alpha: [
@@ -560,6 +559,11 @@ export const PRESETS: Record<Character, Preset[]> = {
       name: '윈문윈문쉐',
       skills: ['a41', 'a42', 'a43', 'a11', 'a12', 'a13', 'a41', 'a42', 'a43', 'a11', 'a12', 'a13', 'sr'],
     },
+    // 윈드 커터를 이어 쓰므로 초월자 륀느의 기원 중이어야 기다리지 않는다 (쉐레 3,000ms 시전, 3,360ms 캔슬)
+    {
+      name: '윈윈윈윈쉐',
+      skills: ['a41', 'a42', 'a43', 'a41', 'a42', 'a43', 'a41', 'a42', 'a43', 'a41', 'a42', 'a43', 'sr'],
+    },
   ],
   beta: [
     // 기가 크래시 쿨타임 11.69초 이하(고정 3초 + 3% 이상, 또는 고정 4초)에서 두 번째 기가 크래시가 기다리지 않는다
@@ -567,7 +571,72 @@ export const PRESETS: Record<Character, Preset[]> = {
       name: '휠브휠브어',
       skills: ['b31', 'b32', 'b41', 'b42', 'b43', 'b31', 'b32', 'b41', 'b42', 'b43', 'b11', 'b12'],
     },
+    {
+      name: '휠브휠브쉐플',
+      skills: ['b31', 'b32', 'b41', 'b42', 'b43', 'b31', 'b32', 'b41', 'b42', 'b43', 'sfBeta'],
+    },
     // 기가 크래시를 이어 쓰므로 초월자 륀느의 기원 중이어야 기다리지 않는다 (쉐레 3,030ms 시전, 3,120ms 캔슬)
     { name: '휠브브브쉐', skills: ['b31', 'b32', 'b41', 'b42', 'b43', 'b41', 'b42', 'b43', 'b41', 'b42', 'b43', 'sr'] },
+    // 터닝 드라이브를 세 번 쓰므로 초월자 륀느의 기원 중이어야 기다리지 않는다 (쉐레 3,120ms 시전, 3,240ms 캔슬)
+    {
+      name: '휠브휠쉐플휠기쉐',
+      skills: ['b31', 'b32', 'b41', 'b42', 'b43', 'b31', 'b32', 'sfBeta', 'b31', 'b32', 'b41', 'sr'],
+    },
   ],
 };
+
+/** 체인을 끝까지 썼을 때의 한 글자 (체인 첫 스킬 기준) */
+const CHAIN_TERM: Partial<Record<SkillCode, string>> = {
+  a11: '문',
+  a21: '플',
+  a31: '롤',
+  a41: '윈',
+  b11: '어',
+  b21: '스',
+  b31: '휠',
+  b41: '브',
+};
+
+/** 체인을 도중까지만 썼을 때 따로 부르는 말 (마지막으로 쓴 스킬 기준). 없으면 "롤1타"처럼 친 수를 붙인다 */
+const PARTIAL_TERM: Partial<Record<SkillCode, string>> = { a12: '문피', b21: '프', b41: '기', b42: '점' };
+
+/** 체인과 상관없이 하나씩 부르는 스킬. 쉐도우 플래시는 설치와 폭파를 구분하지 않는다 (사용자 결정, 2026-12-21) */
+const SINGLE_TERM: Partial<Record<SkillCode, string>> = {
+  sfAlpha: '쉐플',
+  sfBeta: '쉐플',
+  sfAlpha2: '쉐플',
+  sfBeta2: '쉐플',
+  sr: '쉐',
+};
+
+/** 1태그의 스킬을 사이클 용어로 (예: 윈문윈문쉐). 프리셋 이름과 같은 표기 */
+export function cycleTerm(skills: SkillCode[]): string {
+  let term = '';
+  for (let i = 0; i < skills.length; i++) {
+    const first = skills[i];
+    const letter = CHAIN_TERM[baseSkill(first)];
+    if (letter === undefined) {
+      // 앞 연계를 지워서 체인 중간부터 시작하는 스킬은 스킬 이름으로
+      term += SINGLE_TERM[first] ?? SKILLS[first].short;
+      continue;
+    }
+    let count = 1;
+    while (i + 1 < skills.length && SKILLS[skills[i]].chainNext === skills[i + 1]) {
+      i++;
+      count++;
+    }
+    const last = skills[i];
+    term += SKILLS[last].chainNext === undefined ? letter : (PARTIAL_TERM[last] ?? `${letter}${count}타`);
+  }
+  return term;
+}
+
+/** 순서 끝에 프리셋을 붙인다. 쉐도우 플래시는 팔레트 버튼처럼, 이미 설치한 상태면 설치 대신 폭파를 넣는다 */
+export function appendPreset(sequence: SkillCode[], preset: Preset): SkillCode[] {
+  const next = [...sequence];
+  for (const code of preset.skills) {
+    const chain = isPlant(code) ? [code, SKILLS[code].chainNext!] : undefined;
+    next.push(chain ? nextInChain(chain, lastForChain(chain, next)) : code);
+  }
+  return next;
+}

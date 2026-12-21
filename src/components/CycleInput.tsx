@@ -1,6 +1,8 @@
 import { Fragment } from 'react';
 import {
+  appendPreset,
   BUFFS,
+  cycleTerm,
   EGO_SUMMARY,
   isPlant,
   lastForChain,
@@ -34,7 +36,8 @@ interface Props {
   skillOverrides?: SkillOverrides;
 }
 
-const ALL_PRESETS = [...PRESETS.alpha, ...PRESETS.beta];
+/** 프리셋 줄: 알파, 베타 */
+const PRESET_ROWS = [PRESETS.alpha, PRESETS.beta];
 
 /** 체인 버튼 툴팁: 체인의 스킬마다 딜레이·쿨타임, 다음에 들어갈 스킬은 ▶ */
 function chainTitle(chain: SkillCode[], next: SkillCode, skillOverrides: SkillOverrides | undefined): string {
@@ -112,6 +115,11 @@ export function CycleInput({
     return null;
   };
 
+  /** 태그마다 사이클 용어 (예: 윈문윈롤 + 휠브휠브어) */
+  const term = result.cycles
+    .map((c) => cycleTerm(sequence.slice(c.firstIndex, c.firstIndex + c.skillCount)))
+    .join(' + ');
+
   return (
     <section className="panel cycle-input">
       <div className="palette" aria-label="스킬">
@@ -182,52 +190,63 @@ export function CycleInput({
           <SkillIcon code={shadowFlash ?? 'sfAlpha'} />
         </button>
         <div className="palette-presets">
-          {ALL_PRESETS.map((p) => (
-            <button
-              key={p.name}
-              type="button"
-              className="text-button"
-              onClick={() => onChange([...sequence, ...p.skills])}
-            >
-              + {p.name}
-            </button>
+          {PRESET_ROWS.map((presets, i) => (
+            <div key={i} className="preset-row">
+              {presets.map((p) => (
+                <button
+                  key={p.name}
+                  type="button"
+                  className="text-button"
+                  onClick={() => onChange(appendPreset(sequence, p))}
+                >
+                  + {p.name}
+                </button>
+              ))}
+            </div>
           ))}
         </div>
       </div>
 
       <div className="sequence-row">
-        <ol className="sequence" aria-label="스킬 순서">
-          {sequence.length === 0 && <li className="sequence-empty">위의 스킬을 눌러 순서를 만드세요</li>}
-          {sequence.map((code, i) => {
-            const a = mainBySeq.get(i);
-            const lockout = a && lockoutBy.get(a.id);
-            const className = [
-              'sequence-item',
-              a?.cooldownWait && 'cooldown-wait',
-              lockout && lockoutOk(lockout) && 'lockout-ok',
-              lockout && lockoutFailed(lockout) && 'lockout-fail',
-            ]
-              .filter(Boolean)
-              .join(' ');
-            return (
-              <Fragment key={i}>
-                {dividerBefore(i)}
-                <li>
-                  <button
-                    type="button"
-                    className={className}
-                    onClick={() => onChange(removeSkill(sequence, i))}
-                    title={`${SKILLS[code].name}${a ? `\n${fmtInt(a.start)}ms 시전 · 딜레이 ${a.naturalEnd - a.start}ms` : ''}${a?.cooldownWait ? `\n쿨타임이 돌 때까지 ${fmtInt(a.cooldownWait)}ms 기다림` : ''}${lockout ? `\n${lockoutText(lockout)}` : ''}\n눌러서 삭제`}
-                    aria-label={`${i + 1}번째 ${SKILLS[code].name} 삭제`}
-                  >
-                    <SkillIcon code={code} />
-                    <small>{a ? a.naturalEnd - a.start : ''}</small>
-                  </button>
-                </li>
-              </Fragment>
-            );
-          })}
-        </ol>
+        <div className="sequence-main">
+          {term && (
+            <p className="cycle-term" aria-label="사이클 용어">
+              {term}
+            </p>
+          )}
+          <ol className="sequence" aria-label="스킬 순서">
+            {sequence.length === 0 && <li className="sequence-empty">위의 스킬을 눌러 순서를 만드세요</li>}
+            {sequence.map((code, i) => {
+              const a = mainBySeq.get(i);
+              const lockout = a && lockoutBy.get(a.id);
+              const className = [
+                'sequence-item',
+                a?.cooldownWait && 'cooldown-wait',
+                lockout && lockoutOk(lockout) && 'lockout-ok',
+                lockout && lockoutFailed(lockout) && 'lockout-fail',
+              ]
+                .filter(Boolean)
+                .join(' ');
+              return (
+                <Fragment key={i}>
+                  {dividerBefore(i)}
+                  <li>
+                    <button
+                      type="button"
+                      className={className}
+                      onClick={() => onChange(removeSkill(sequence, i))}
+                      title={`${SKILLS[code].name}${a ? `\n${fmtInt(a.start)}ms 시전 · 딜레이 ${a.naturalEnd - a.start}ms` : ''}${a?.cooldownWait ? `\n쿨타임이 돌 때까지 ${fmtInt(a.cooldownWait)}ms 기다림` : ''}${lockout ? `\n${lockoutText(lockout)}` : ''}\n눌러서 삭제`}
+                      aria-label={`${i + 1}번째 ${SKILLS[code].name} 삭제`}
+                    >
+                      <SkillIcon code={code} />
+                      <small>{a ? a.naturalEnd - a.start : ''}</small>
+                    </button>
+                  </li>
+                </Fragment>
+              );
+            })}
+          </ol>
+        </div>
         <div className="sequence-actions">
           <button
             type="button"
