@@ -142,6 +142,8 @@ export const SKILLS: Record<SkillCode, SkillDef> = {
     skillId: 101110202,
     delay: { normal: 570 },
     assistDelay: { normal: 90 },
+    // 쓰자마자 태그되지는 않는다 (사용자 확인). 시간은 재지 않아서 어시스트 딜레이와 같은 90으로 둔다 (사용자 결정, 2026-12-21)
+    tagDelay: 90,
     triggers: 'b31',
     damage: ({ h3 }) => ((410 + 4 * h3) * 12 + (330 + 10 * h3) * 4 + (330 + 10 * h3) * 4 * 0.3 * 3) * M,
   },

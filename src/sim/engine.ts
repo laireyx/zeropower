@@ -13,6 +13,7 @@
  * - 태그: 태그 시각은 상대 캐릭터 스킬을 쓰는 순간이다. 그때 쓰던 스킬의 남은 딜레이는 캔슬된다.
  *   시뮬레이터는 상대 캐릭터 스킬을 쓸 수 있는 가장 이른 시각에 쓴다고 본다: 1태그 마지막 스킬 시전 시각,
  *   태그 가능 시각, 그 스킬의 쿨타임이 도는 시각 중 가장 늦은 때 (쉐레 캔슬은 아래).
+ *   마지막 스킬이 롤링 어썰터면 시전 시각 + 90ms부터 태그할 수 있다 (tagDelay). 다른 스킬은 시전과 같은 시각에 태그할 수 있다고 본다.
  *   마지막 태그 뒤에는 다음 스킬이 없으므로, 마지막 스킬 시전 시각과 태그 가능 시각 중 늦은 쪽을 순서 전체의 길이로 쓴다.
  * - 쉐레 캔슬 (lockout 스킬, 쉐도우 레인): 후딜 동안 조작불능이다. 1태그의 마지막 스킬이면,
  *   시전한 뒤 후딜 도중에 태그 가능 상태가 될 때만 그 순간 태그해서 남은 후딜을 캔슬한다.
@@ -653,7 +654,7 @@ function run(
       // 쉐레 캔슬: 시전 뒤에 태그 가능 상태가 되어야 그 순간 태그할 수 있다. 아니면 후딜을 다 채운다
       p.tagReady = p.tagAvailable > lastMain.start ? p.tagAvailable : lastMain.naturalEnd;
     } else {
-      p.tagReady = Math.max(lastMain.start, p.tagAvailable);
+      p.tagReady = Math.max(lastMain.start + (SKILLS[lastMain.skill!].tagDelay ?? 0), p.tagAvailable);
     }
   }
   const lastCycle = cycles.at(-1);

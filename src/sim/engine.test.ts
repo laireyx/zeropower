@@ -612,6 +612,28 @@ describe('추가 공격', () => {
   });
 });
 
+describe('시전 뒤 태그까지의 최소 시간', () => {
+  const WMW: SkillCode[] = [...WWS, 'a11', 'a12', 'a13', ...WWS, 'a31', 'a32', 'b31'];
+
+  it('이미 태그 가능해도 롤링 어썰터는 90ms가 지나야 태그하고, 남은 딜레이는 어시스트 줄로 이어진다', () => {
+    const r = run(['sfAlpha', ...WMW]);
+    expect(r.cycles[0].tagAvailable).toBeLessThan(3600);
+    expect(spans(pick(r, 'main')).slice(-2)).toEqual([
+      ['a32', 3600, 3690],
+      ['b31', 3690, 4170],
+    ]);
+    expect(spans(pick(r, 'wait', 2))).toEqual([['a32', 3690, 4170]]);
+  });
+
+  it('태그 가능 상태가 더 늦으면 그때 태그한다', () => {
+    const r = run(WMW);
+    expect(spans(pick(r, 'main')).slice(-2)).toEqual([
+      ['a32', 3090, 3240],
+      ['b31', 3240, 3720],
+    ]);
+  });
+});
+
 describe('순서에 넣은 쉐도우 플래시', () => {
   it('설치 → 폭파, 폭파 → 다음 스킬, 설치 → 다른 스킬 딜레이는 알파·베타 모두 510', () => {
     const starts = (sequence: SkillCode[]) => pick(run(sequence), 'main').map((a) => a.start);
