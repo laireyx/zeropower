@@ -39,8 +39,10 @@
  *   나가지 않지만 특수한 예외로 보고 넣지 않는다 (사용자 결정).
  * - 어시스트 딜레이: 다음 어시스트가 같은 체인의 다음 스킬이면 연계 딜레이 뒤에 이어서 나간다.
  * - 쉐도우 플래시 (shadowFlash, 알파·베타 중 하나): 딜 사이클과 별개로, 순서 시작(0ms)에 폭파했다고 본다.
+ *   순서에 넣을 수도 있다: 한 번 쓰면 설치, 다시 쓰면 폭파이고 검격은 폭파 시각부터 센다. 이때는 피해량을 합계에 넣는다.
+ *   설치는 다른 스킬처럼 래피드 타임을 일으키고, 폭파 동작 자체는 일으키지 않는다 (사용자 확인).
  *   폭파 검격(SHADOW_FLASH의 시각)마다 래피드 타임이 한 번 발동해 모든 스킬의 남은 쿨타임을 RAPID_TIME만큼 줄인다.
- *   검격은 태그와 상관없이 일어나고, 기원 추가 타격은 일으키지 않는다. 피해량은 합계에 넣지 않는다.
+ *   검격은 태그와 상관없이 일어나고, 기원 추가 타격은 일으키지 않는다. 버튼으로 켠 폭파의 피해량은 합계에 넣지 않는다.
  * - 에고 웨폰 (egoWeapon, egoTriggers): 타임라인에서 고른 스킬(본체·어시스트)이 그 시전 시각에 그 캐릭터의 에고 웨폰을 발동시킨다.
  *   공격(EGO_WEAPON의 시각)마다 래피드 타임 1회. 같은 캐릭터 에고 웨폰은 재발동 대기시간(14초) 안에 다시 발동하지 않는다.
  *   공격이 쿨타임을 줄여 뒤 스킬·어시스트 시각이 바뀔 수 있으므로, 공격 시각이 더 바뀌지 않을 때까지 다시 시뮬레이션한다.
@@ -72,6 +74,7 @@ import type {
   SimInput,
   SimOptions,
   SimResult,
+  ShadowFlash,
   SkillCode,
   Delay,
   TimelineAction,
@@ -259,6 +262,8 @@ interface ScheduledHit {
   damage: number;
   /** 에고 웨폰을 발동시킨 스킬 */
   trigger?: EgoTrigger;
+  /** 순서에 넣은 쉐도우 플래시의 폭파 동작 */
+  triggeredBy?: number;
 }
 
 /** 에고 웨폰 공격 시각이 더 바뀌지 않을 때까지 다시 도는 최대 횟수 */
@@ -342,6 +347,12 @@ function egoHits(judged: EgoTriggerResult[]): ScheduledHit[] {
     .sort((a, b) => a.at - b.at);
 }
 
+/** 쉐도우 플래시를 at에 폭파했을 때의 검격 */
+function flashHits(code: ShadowFlash, at: number, damage: number, triggeredBy?: number): ScheduledHit[] {
+  const { hits } = SHADOW_FLASH[code];
+  return hits.map((d, i) => ({ at: at + d, source: code, hit: i + 1, damage, triggeredBy }));
+}
+
 /** 시뮬레이션 한 번. scheduled: 에고 웨폰 공격 (쉐도우 플래시 검격은 설정에서 더한다) */
 function run(
   { sequence, options: o, carryOver }: SimInput,
@@ -366,12 +377,9 @@ function run(
   const extraAttacks: ExtraAttack[] = [];
   const triggerOf = new Map<ExtraAttack, EgoTrigger>();
   const flash = o.shadowFlash;
-  const hits: ScheduledHit[] = [
-    ...(flash
-      ? SHADOW_FLASH[flash].hits.map((at, i) => ({ at, source: flash, hit: i + 1, damage: SHADOW_FLASH[flash].damage }))
-      : []),
-    ...scheduled,
-  ].sort((a, b) => a.at - b.at);
+  const hits: ScheduledHit[] = [...(flash ? flashHits(flash, 0, SHADOW_FLASH[flash].damage) : []), ...scheduled].sort(
+    (a, b) => a.at - b.at,
+  );
   let nextHit = 0;
   const fireHitsUpTo = (t: number) => {
     for (; nextHit < hits.length && hits[nextHit].at <= t; nextHit++) {
@@ -382,6 +390,7 @@ function run(
         at: h.at,
         hit: h.hit,
         damage: h.damage,
+        ...(h.triggeredBy !== undefined ? { triggeredBy: h.triggeredBy } : {}),
         cooldowns: rapidTime(readyAt, h.at, () => true),
       };
       extraAttacks.push(e);
@@ -595,9 +604,17 @@ function run(
       });
       list.push(action);
       actions.push(action);
-      const rhinne = applySkillUse(readyAt, code, start, o);
-      if (rhinne)
-        extraAttacks.push({ source: 'rhinne', at: start, triggeredBy: action.id, damage: 0, cooldowns: rhinne });
+      const { detonates } = SKILLS[code];
+      if (detonates) {
+        // 검격은 모두 폭파보다 뒤라서, 이미 일으킨 공격의 순서는 바뀌지 않는다
+        const perHit = action.damage / SHADOW_FLASH[detonates].hits.length;
+        hits.push(...flashHits(detonates, start, perHit, action.id));
+        hits.sort((a, b) => a.at - b.at);
+      } else {
+        const rhinne = applySkillUse(readyAt, code, start, o);
+        if (rhinne)
+          extraAttacks.push({ source: 'rhinne', at: start, triggeredBy: action.id, damage: 0, cooldowns: rhinne });
+      }
       earliest = start + d;
     }
     const start = list[0].start;

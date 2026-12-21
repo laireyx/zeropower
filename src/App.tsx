@@ -161,7 +161,8 @@ function App() {
             <div className="details-body">
               <p className="muted advanced-help">
                 스킬별 딜레이와 피해량. 기본값은 딜레이가 풀공속·6차 기준(디시 제로파워 갤 3718), 피해량이 HEXA 30레벨
-                기준입니다. 바꾼 칸은 색이 바뀌고, 칸에 마우스를 올리면 기본값이 보입니다. 비우면 기본값으로 돌아갑니다.
+                기준입니다. 쉐도우 플래시 딜레이는 게임 데이터의 동작 길이로 계산한 값입니다. 바꾼 칸은 색이 바뀌고,
+                칸에 마우스를 올리면 기본값이 보입니다. 비우면 기본값으로 돌아갑니다.
               </p>
               <SkillSettings
                 key={optionsVersion}

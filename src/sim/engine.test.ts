@@ -612,6 +612,57 @@ describe('추가 공격', () => {
   });
 });
 
+describe('순서에 넣은 쉐도우 플래시', () => {
+  it('설치 → 폭파, 폭파 → 다음 스킬, 설치 → 다른 스킬 딜레이는 알파·베타 모두 510', () => {
+    const starts = (sequence: SkillCode[]) => pick(run(sequence), 'main').map((a) => a.start);
+    expect(starts(['sfAlpha', 'sfAlpha2', 'a11'])).toEqual([0, 510, 1020]);
+    expect(starts(['sfBeta', 'sfBeta2', 'b11'])).toEqual([0, 510, 1020]);
+    expect(starts(['sfAlpha', 'a11', 'sfAlpha2'])).toEqual([0, 510, 900]);
+    expect(starts(['sfBeta', 'b11', 'sfBeta2'])).toEqual([0, 510, 1140]);
+  });
+
+  it('설치는 래피드 타임을 일으키고, 폭파는 동작이 아니라 검격 3회가 일으킨다', () => {
+    const r = run(['a41', 'sfAlpha', 'sfAlpha2']);
+    const boom = pick(r, 'main')[2];
+    expect(boom.start).toBe(1020);
+    expect(r.extraAttacks.map((e) => [e.source, e.at, e.hit, e.triggeredBy])).toEqual([
+      ['sfAlpha', 1530, 1, boom.id],
+      ['sfAlpha', 1620, 2, boom.id],
+      ['sfAlpha', 1710, 3, boom.id],
+    ]);
+    // 윈드 커터 15초 - 설치 5.2초 = 9.8초에서 1,530ms가 지남. 쉐도우 플래시 자신의 쿨타임은 줄지 않는다
+    expect(r.extraAttacks[0].cooldowns).toEqual([{ skill: 'a41', before: 8270, after: 3070 }]);
+  });
+
+  it('폭파한 뒤 태그하면 남은 후딜이 끊기고, 검격은 그대로 나간다 (사용자 실측: 태그는 510보다 일찍 됨)', () => {
+    // 문피쉐 ×4 뒤라 폭파할 때는 이미 태그 가능
+    const r = run([...MUN3, 'a11', 'a12', 'a13', 'sfAlpha', 'sfAlpha2', 'b11']);
+    const boom = pick(r, 'main').find((a) => a.skill === 'sfAlpha2')!;
+    const beta = pick(r, 'main').at(-1)!;
+    expect(boom.start).toBeGreaterThan(r.cycles[0].tagAvailable);
+    expect(beta.start).toBe(boom.start);
+    expect(boom.naturalEnd - boom.start).toBe(510);
+    expect(r.extraAttacks.map((e) => e.at - boom.start)).toEqual([510, 600, 690]);
+  });
+
+  it('기원 추가 타격은 설치만 일으킨다', () => {
+    const r = run(['sfAlpha', 'sfAlpha2'], { rhinne: true });
+    expect(r.extraAttacks.filter((e) => e.source === 'rhinne').map((e) => e.at)).toEqual([0]);
+  });
+
+  it('다시 설치할 때는 쿨타임 40초를 기다린다', () => {
+    const r = run(['sfAlpha', 'sfAlpha2', 'sfAlpha']);
+    expect(pick(r, 'main')[2].start).toBe(40000);
+  });
+
+  it('어시스트를 부르지 않고, 피해량은 합계에 넣는다', () => {
+    const r = run(['sfBeta', 'sfBeta2']);
+    expect(pick(r, 'assist')).toEqual([]);
+    expect(r.totalDamage).toBeCloseTo(1860 * 5 * 1.6 + 1670 * 12 * 3 * 1.6);
+    expect(r.extraAttacks[0].damage).toBeCloseTo(1670 * 12 * 1.6);
+  });
+});
+
 describe('에고 웨폰', () => {
   const egoAt = (r: SimResult) =>
     r.extraAttacks.filter((e) => e.character !== undefined).map((e) => [e.character, e.at]);

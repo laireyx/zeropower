@@ -28,7 +28,7 @@ import {
   resolveCharacters,
   simulate,
 } from './engine.ts';
-import { SKILLS } from './skills.ts';
+import { isPlant, SKILLS } from './skills.ts';
 import type { Character, SimOptions, SkillCode, TimelineAction } from './types.ts';
 
 /**
@@ -60,12 +60,12 @@ export interface CycleCandidate {
   wait: number;
 }
 
-/** 체인 첫 스킬. wall이면 롤링 커브 대신 롤링 커브 (벽)을 쓴다 (다른 딜레이 버전은 둘 중 하나만) */
+/** 체인 첫 스킬. 쉐도우 플래시는 탐색에 넣지 않는다. wall이면 롤링 커브 대신 롤링 커브 (벽)을 쓴다 (다른 딜레이 버전은 둘 중 하나만) */
 const chainStarters = (character: Character, wall: boolean): SkillCode[] => {
   const all = Object.values(SKILLS);
   const followers = new Set(all.map((s) => s.chainNext).filter(Boolean));
   return all
-    .filter((s) => s.character === character && !followers.has(s.code) && !s.variantOf)
+    .filter((s) => s.character === character && !followers.has(s.code) && !s.variantOf && !isPlant(s.code))
     .map((s) => (wall ? all.find((v) => v.variantOf === s.code)?.code : undefined) ?? s.code);
 };
 

@@ -14,10 +14,10 @@ interface Props {
   badge?: string;
 }
 
-/** 다른 딜레이 버전(롤링 커브 (벽))은 원래 스킬 아이콘에 (벽)을 겹쳐 쓴다 */
+/** 다른 딜레이 버전(롤링 커브 (벽))과 쉐도우 플래시 폭파는 원래 스킬 아이콘에 (벽)·(폭)을 겹쳐 쓴다 */
 export function SkillIcon({ code, size = 32, badge }: Props) {
   const skill = code in BUFFS ? undefined : SKILLS[code as SkillCode];
-  const icon = <BaseIcon code={skill?.variantOf ?? code} size={size} alt={skill?.name} />;
+  const icon = <BaseIcon code={skill?.iconOf ?? skill?.variantOf ?? code} size={size} alt={skill?.name} />;
   const label = badge ?? skill?.variantLabel;
   if (!label) return icon;
   return (

@@ -78,6 +78,7 @@ export function actionNotes(a: TimelineAction, ctx: NoteContext): string[] {
     const by = ctx.byId.get(a.triggeredBy);
     if (by) notes.push(`← ${by.label} ${fmtInt(by.start)}ms`);
   }
+  if (a.skill && SKILLS[a.skill].detonates) notes.push('피해량은 검격 3회의 합 (추가타 줄에 시각 표시)');
   const lockout = ctx.lockoutBy.get(a.id);
   if (lockout) notes.push(`쉐레: ${lockoutText(lockout)}`);
   if (a.role === 'main' && a.end < a.naturalEnd) {

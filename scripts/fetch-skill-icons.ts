@@ -17,7 +17,8 @@ const OUT_DIR = new URL('../src/assets/skill-icons/', import.meta.url);
 // 공격 스킬과 버프 스킬 (초월자 륀느의 기원은 5차 공용 묶음 40000, 쉐도우 레인은 제로 공용 10000에 있다).
 // 다른 딜레이 버전(롤링 커브 (벽))은 원래 스킬 아이콘을 쓴다
 const ALL_SOURCES: { code: string; name: string; skillId: number }[] = [
-  ...ALL_SKILLS.filter((s) => !s.variantOf),
+  // 쉐도우 플래시 설치는 BUFFS에도 같은 코드로 있고, 폭파는 설치 아이콘을 쓴다
+  ...ALL_SKILLS.filter((s) => !s.variantOf && !s.iconOf && !(s.code in BUFFS)),
   ...Object.values(BUFFS),
 ];
 // 이미 받은 아이콘은 건너뛰어서, 필요한 직업 스킬북만 받는다

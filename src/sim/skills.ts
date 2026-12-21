@@ -7,6 +7,7 @@
  * 재사용 대기시간: maplestory.io KMS 389 스킬 데이터 (6차 이전 기본 스킬 값)
  * 래피드 타임 감소량: 최신 값 5.2초 (KMS 389 데이터는 4초)
  * 쉐도우 레인: 계수·쿨타임은 KMS 389 데이터, 후딜 3,300ms는 사용자 확인 (2026-12-07)
+ * 쉐도우 플래시: 딜레이는 KMS 클라이언트의 동작 길이 (2026-12-21), 쿨타임은 KMS 389 데이터
  * 자세한 출처는 docs/references.md 참고.
  */
 import type { BuffCode, Character, HexaLevels, ShadowFlash, SkillCode, SkillDef } from './types.ts';
@@ -44,6 +45,23 @@ const ROLLING_CURVE: SkillDef = {
   // 검기 4타 = 검기 + 추가타 3회(최종 데미지 -70%)
   damage: ({ h3 }) => ((370 + 4 * h3) * 11 + (360 + 8 * h3) * 3 + (360 + 8 * h3) * 3 * 0.3 * 3) * M,
 };
+
+/**
+ * 쉐도우 플래시: 한 번 쓰면 설치, 다시 쓰면 폭파 (설치 뒤 다른 스킬을 써도 다음은 폭파).
+ * 딜레이는 모두 510: 알파·베타의 설치·폭파 동작 네 개가 모두 660ms이고 (KMS 클라이언트), 공속을 적용하면 510이다.
+ * skipActionFrame이 없어서 설치 → 폭파(연계)도 따로 짧게 두지 않는다. 실측도 설치 → 폭파와 설치 → 다른 스킬이 같고,
+ * 알파·베타 차이가 없다. 다만 평균은 483으로 조금 짧다 (docs/references.md)
+ * 설치는 래피드 타임을 일으키고, 폭파는 검격 3회가 일으킨다. 어시스트는 부르지 않는다 (사용자 확인, 2026-12-21).
+ * 피해량은 KMS 389 데이터 30레벨 × 쉐도우 플래시 강화 30레벨(최종 데미지 +60%). 폭파는 검격 3회의 합
+ */
+const SHADOW_FLASH_PLANT = {
+  cooldown: 40000,
+  // 5차 스킬이라 래피드 타임으로 줄지 않는다 (사용자 확인, 2026-12-08)
+  rapidTime: false,
+  egoWeapon: false,
+} satisfies Partial<SkillDef>;
+
+const shadowFlashDamage = (code: ShadowFlash) => SHADOW_FLASH[code].damage * SHADOW_FLASH[code].hits.length;
 
 export const SKILLS: Record<SkillCode, SkillDef> = {
   a11: {
@@ -166,6 +184,30 @@ export const SKILLS: Record<SkillCode, SkillDef> = {
     damage: ({ h1, h4 }) =>
       ((325 + 5 * h4 + 2 * h1) * 10 + (325 + 5 * h4 + 2 * h1) * 4 * 2 + (210 + 4 * h4 + 2 * h1) * 4) * M,
   },
+  sfAlpha: {
+    ...SHADOW_FLASH_PLANT,
+    code: 'sfAlpha',
+    name: '쉐도우 플래시-알파 (설치)',
+    short: '쉐플α 설치',
+    character: 'alpha',
+    skillId: 400011098,
+    chainNext: 'sfAlpha2',
+    delay: { normal: 510, link: 510 },
+    damage: () => (650 + 26 * 30) * 6 * 1.6,
+  },
+  sfAlpha2: {
+    code: 'sfAlpha2',
+    name: '쉐도우 플래시-알파 (폭파)',
+    short: '쉐플α 폭파',
+    character: 'alpha',
+    skillId: 400011099,
+    iconOf: 'sfAlpha',
+    variantLabel: '폭',
+    detonates: 'sfAlpha',
+    egoWeapon: false,
+    delay: { normal: 510 },
+    damage: () => shadowFlashDamage('sfAlpha'),
+  },
   b11: {
     code: 'b11',
     name: '어퍼 슬래시',
@@ -278,6 +320,30 @@ export const SKILLS: Record<SkillCode, SkillDef> = {
     damage: ({ h1, h4 }) =>
       ((365 + 6 * h4 + 2 * h1) * 10 + (255 + 5 * h4 + 2 * h1) * 10 + (335 + 5 * h4 + 2 * h1) * 5) * M,
   },
+  sfBeta: {
+    ...SHADOW_FLASH_PLANT,
+    code: 'sfBeta',
+    name: '쉐도우 플래시-베타 (설치)',
+    short: '쉐플β 설치',
+    character: 'beta',
+    skillId: 400011100,
+    chainNext: 'sfBeta2',
+    delay: { normal: 510, link: 510 },
+    damage: () => (840 + 34 * 30) * 5 * 1.6,
+  },
+  sfBeta2: {
+    code: 'sfBeta2',
+    name: '쉐도우 플래시-베타 (폭파)',
+    short: '쉐플β 폭파',
+    character: 'beta',
+    skillId: 400011101,
+    iconOf: 'sfBeta',
+    variantLabel: '폭',
+    detonates: 'sfBeta',
+    egoWeapon: false,
+    delay: { normal: 510 },
+    damage: () => shadowFlashDamage('sfBeta'),
+  },
   sr: {
     // 제로 공용 스킬 (직업 10000): 그때의 본체가 쓴다
     code: 'sr',
@@ -312,7 +378,8 @@ export interface BuffDef {
  * 폭파 510ms 뒤부터 검격 3회(데이터의 dot / s = 3), 알파는 90ms, 베타는 150ms 간격.
  * 검격마다 래피드 타임 1회 (기원 추가 타격은 일으키지 않는다). 쉐도우 플래시 자신의 쿨타임은 5차 스킬이라 줄지 않는다.
  * 피해량 (검격 1회): 알파 (545+20x)% × 15, 베타 (770+30x)% × 12 (30레벨), 쉐도우 플래시 강화 30레벨 최종 데미지 +60%.
- * 딜 사이클과 별개로 돌게 한다 (사용자 결정): 순서 시작(0ms)에 폭파했다고 보고, 설치는 넣지 않는다.
+ * 버튼으로 켜면 딜 사이클과 별개로 돌게 한다 (사용자 결정): 순서 시작(0ms)에 폭파했다고 보고, 설치는 넣지 않는다.
+ * 순서에 넣으면 폭파한 시각부터 같은 간격으로 검격이 나간다.
  */
 export const SHADOW_FLASH: Record<ShadowFlash, { hits: number[]; damage: number }> = {
   sfAlpha: { hits: [510, 600, 690], damage: (545 + 20 * 30) * 15 * 1.6 },
@@ -423,15 +490,35 @@ export const PALETTE: SkillCode[][][] = [
     ['a31', 'a32'],
     ['a31w', 'a32'],
     ['a41', 'a42', 'a43'],
+    ['sfAlpha', 'sfAlpha2'],
   ],
   [
     ['b11', 'b12'],
     ['b21', 'b22'],
     ['b31', 'b32'],
     ['b41', 'b42', 'b43'],
+    ['sfBeta', 'sfBeta2'],
   ],
   [['sr']],
 ];
+
+/** 순서에 넣는 쉐도우 플래시 설치인지 */
+export const isPlant = (code: SkillCode): code is ShadowFlash => code in SHADOW_FLASH;
+
+/**
+ * nextInChain에 넘길 "마지막 스킬". 보통은 순서의 마지막 스킬이지만, 쉐도우 플래시는 설치한 뒤 다른 스킬을 써도
+ * 다음이 폭파라서 순서에 마지막으로 나온 이 체인의 스킬을 본다
+ */
+export function lastForChain(chain: SkillCode[], sequence: SkillCode[]): SkillCode | undefined {
+  return isPlant(chain[0]) ? sequence.findLast((c) => chain.includes(c)) : sequence.at(-1);
+}
+
+/** 순서에서 i번째 스킬을 뺀다. 쉐도우 플래시 설치면 그 설치의 폭파도 뺀다 (설치 없이는 폭파할 수 없다) */
+export function removeSkill(sequence: SkillCode[], i: number): SkillCode[] {
+  const code = sequence[i];
+  const pair = isPlant(code) ? sequence.findIndex((c, j) => j > i && (c === code || SKILLS[c].detonates === code)) : -1;
+  return sequence.filter((c, j) => j !== i && !(j === pair && c !== code));
+}
 
 /**
  * 체인 버튼을 눌렀을 때 넣을 스킬. 게임에서 같은 키를 누를 때처럼, 순서의 마지막 스킬이 이 체인에 있고
@@ -447,6 +534,8 @@ export function nextInChain(chain: SkillCode[], last: SkillCode | undefined): Sk
  * 앞 연계가 없으면 그 연계 스킬을 쓸 수 없기 때문이다
  */
 export function removeWithChain(sequence: SkillCode[], i: number): SkillCode[] {
+  // 폭파가 바로 뒤에 있지 않은 설치
+  if (isPlant(sequence[i])) return removeSkill(sequence, i);
   let end = i + 1;
   while (end < sequence.length && SKILLS[sequence[end - 1]].chainNext === sequence[end]) end++;
   return sequence.toSpliced(i, end - i);

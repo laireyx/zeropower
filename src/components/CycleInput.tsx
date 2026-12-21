@@ -1,5 +1,15 @@
 import { Fragment } from 'react';
-import { BUFFS, EGO_SUMMARY, nextInChain, PALETTE, PRESETS, SKILLS } from '../sim/skills.ts';
+import {
+  BUFFS,
+  EGO_SUMMARY,
+  isPlant,
+  lastForChain,
+  nextInChain,
+  PALETTE,
+  PRESETS,
+  removeSkill,
+  SKILLS,
+} from '../sim/skills.ts';
 import { skillDelay } from '../sim/engine.ts';
 import type { ShadowFlash, SimResult, SkillCode, SkillOverrides } from '../sim/types.ts';
 import { delayText, fmtInt, lockoutFailed, lockoutOk, lockoutText } from './describe.ts';
@@ -43,7 +53,10 @@ function chainTitle(chain: SkillCode[], next: SkillCode, skillOverrides: SkillOv
   const variant = base
     ? `\n${SKILLS[chain[0]].name}: 같은 ${SKILLS[base].name} 스킬을 다른 딜레이로 쓰는 경우. 재사용 대기시간은 같이 돈다`
     : '';
-  return `${lines.join('\n')}${common}${variant}\n누르면 ${SKILLS[next].name} 추가`;
+  const flash = isPlant(chain[0])
+    ? '\n설치한 뒤 다른 스킬을 써도 다음은 폭파. 설치와 폭파 검격 3회가 래피드 타임을 일으킴'
+    : '';
+  return `${lines.join('\n')}${common}${variant}${flash}\n누르면 ${SKILLS[next].name} 추가`;
 }
 
 /** 쉐도우 플래시 버튼: 꺼짐 → 알파 → 베타 → 꺼짐 */
@@ -105,8 +118,8 @@ export function CycleInput({
         {PALETTE.map((chains, ci) => (
           <div key={ci} className="palette-group">
             {chains.map((chain) => {
-              // 버튼은 상태 없이 순서의 마지막 스킬만 보고 다음 연계를 정한다
-              const next = nextInChain(chain, sequence.at(-1));
+              // 버튼은 상태 없이 순서만 보고 다음 연계를 정한다
+              const next = nextInChain(chain, lastForChain(chain, sequence));
               return (
                 <button
                   key={chain[0]}
@@ -203,7 +216,7 @@ export function CycleInput({
                   <button
                     type="button"
                     className={className}
-                    onClick={() => onChange(sequence.toSpliced(i, 1))}
+                    onClick={() => onChange(removeSkill(sequence, i))}
                     title={`${SKILLS[code].name}${a ? `\n${fmtInt(a.start)}ms 시전 · 딜레이 ${a.naturalEnd - a.start}ms` : ''}${a?.cooldownWait ? `\n쿨타임이 돌 때까지 ${fmtInt(a.cooldownWait)}ms 기다림` : ''}${lockout ? `\n${lockoutText(lockout)}` : ''}\n눌러서 삭제`}
                     aria-label={`${i + 1}번째 ${SKILLS[code].name} 삭제`}
                   >

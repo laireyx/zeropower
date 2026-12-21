@@ -24,7 +24,7 @@ export interface EgoTriggerResult extends EgoTrigger {
   at?: number;
 }
 
-/** 쉐도우 플래시 폭파: 순서와 별개로 시작(0ms)에 폭파했다고 보고, 검격이 래피드 타임을 일으킨다 */
+/** 쉐도우 플래시. 순서에 넣는 스킬(이 코드는 설치)이면서, 순서와 별개로 시작(0ms)에 폭파한 것으로 켤 수도 있다 (SimOptions.shadowFlash) */
 export type ShadowFlash = 'sfAlpha' | 'sfBeta';
 
 export type SkillCode =
@@ -48,7 +48,10 @@ export type SkillCode =
   | 'b41'
   | 'b42'
   | 'b43'
-  | 'sr';
+  | 'sr'
+  | ShadowFlash
+  | 'sfAlpha2'
+  | 'sfBeta2';
 
 /**
  * HEXA 마스터리 레벨. h1 문 스트라이크 계열, h2 플래시 어썰터 계열, h3 롤링 커브 계열, h4 윈드 커터 계열.
@@ -84,7 +87,7 @@ export interface SkillDef {
    * 재사용 대기시간·래피드 타임·아이콘은 원래 스킬과 같이 본다
    */
   variantOf?: SkillCode;
-  /** variantOf인 스킬을 팔레트·아이콘에서 구분하는 표시 (벽) */
+  /** 같은 아이콘을 쓰는 스킬을 구분하는 표시 (벽, 쉐도우 플래시의 폭) */
   variantLabel?: string;
   delay: Delay;
   /** 어시스트로 쓰일 때의 딜레이. 없으면 어시스트로 나가지 않는 스킬 */
@@ -104,6 +107,12 @@ export interface SkillDef {
    * 그 순간 태그해서 남은 후딜을 캔슬한다 (쉐레 캔슬). 시전할 때 이미 태그 가능 상태였으면 후딜을 다 채운다.
    */
   lockout?: true;
+  /** 쉐도우 플래시 폭파. 동작 자체는 래피드 타임을 일으키지 않고, 폭파 시각부터 나가는 검격(SHADOW_FLASH)이 일으킨다 */
+  detonates?: ShadowFlash;
+  /** false면 에고 웨폰을 발동시키지 못한다 */
+  egoWeapon?: false;
+  /** 다른 스킬의 아이콘을 쓸 때 그 스킬 */
+  iconOf?: SkillCode;
 }
 
 /** 고급 설정에서 바꾼 스킬 값. 없는 값은 스킬 데이터(skills.ts)의 값을 쓴다 */
@@ -290,9 +299,12 @@ export interface ExtraAttack {
   at: number;
   /** 몇 번째 공격 (쉐도우 플래시 검격, 에고 웨폰, 1부터) */
   hit?: number;
-  /** 기원 추가 타격·에고 웨폰을 일으킨 동작 */
+  /** 기원 추가 타격·에고 웨폰·순서에 넣은 쉐도우 플래시 폭파를 일으킨 동작 */
   triggeredBy?: number;
-  /** 피해량 (%). 순서의 피해량 합계에는 넣지 않는다. 기원 추가 타격은 0 */
+  /**
+   * 피해량 (%). 순서의 피해량 합계에는 넣지 않는다. 기원 추가 타격은 0.
+   * 순서에 넣은 쉐도우 플래시의 검격은 폭파 동작의 피해량에 이미 들어 있다
+   */
   damage: number;
   cooldowns: CooldownChange[];
 }

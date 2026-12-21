@@ -1,9 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { baseSkill, CHAIN_ROOT, nextInChain, PALETTE, removeWithChain, SKILLS } from './skills.ts';
-import type { SkillCode } from './types.ts';
+import {
+  baseSkill,
+  CHAIN_ROOT,
+  lastForChain,
+  nextInChain,
+  PALETTE,
+  removeSkill,
+  removeWithChain,
+  SKILLS,
+} from './skills.ts';
+import type { ShadowFlash, SkillCode } from './types.ts';
 
 // 디시 제로파워 갤 3718 딜레이 & 계수표 (2026.09.17, 5차·6차 마스터 기준)
-const TABLE: Record<Exclude<SkillCode, 'sr'>, number> = {
+const TABLE: Record<Exclude<SkillCode, 'sr' | ShadowFlash | 'sfAlpha2' | 'sfBeta2'>, number> = {
   a11: 3208.8,
   a12: 4620,
   a13: 8853.6,
@@ -37,6 +46,13 @@ describe('피해량', () => {
     expect(SKILLS.sr.damage(MAX)).toBeCloseTo(49280, 6);
   });
 
+  it('쉐도우 플래시는 30레벨에 강화 30레벨(×1.6), 폭파는 검격 3회', () => {
+    expect(SKILLS.sfAlpha.damage(MAX)).toBeCloseTo(1430 * 6 * 1.6, 6);
+    expect(SKILLS.sfAlpha2.damage(MAX)).toBeCloseTo(1145 * 15 * 3 * 1.6, 6);
+    expect(SKILLS.sfBeta.damage(MAX)).toBeCloseTo(1860 * 5 * 1.6, 6);
+    expect(SKILLS.sfBeta2.damage(MAX)).toBeCloseTo(1670 * 12 * 3 * 1.6, 6);
+  });
+
   it('스로잉 웨폰 어시스트는 0.6배', () => {
     const def = SKILLS.b22;
     expect(def.damage(MAX) * def.assistDamageScale!).toBeCloseTo(8870.4, 6);
@@ -60,12 +76,12 @@ describe('스킬 데이터', () => {
       expect(assist.character).not.toBe(def.character);
       expect(assist.assistDelay).toBeDefined();
     }
-    // 공용 스킬(쉐도우 레인)만 어시스트를 부르지 않는다
+    // 쉐도우 레인과 쉐도우 플래시만 어시스트를 부르지 않는다
     expect(
       Object.values(SKILLS)
         .filter((s) => !s.triggers)
         .map((s) => s.code),
-    ).toEqual(['sr']);
+    ).toEqual(['sfAlpha', 'sfAlpha2', 'sfBeta', 'sfBeta2', 'sr']);
   });
 
   it('팔레트에 모든 스킬이 있고, 체인 버튼은 첫 스킬로 하나씩이다', () => {
@@ -103,6 +119,27 @@ describe('체인 버튼', () => {
     // 롤링 커브 (벽) 버튼: 롤링 커브 뒤에서는 연계가 아니라 롤링 커브 (벽)부터
     expect(nextInChain(['a31w', 'a32'], 'a31')).toBe('a31w');
     expect(nextInChain(['a31w', 'a32'], 'a31w')).toBe('a32');
+  });
+});
+
+describe('쉐도우 플래시 버튼', () => {
+  const chain: SkillCode[] = ['sfAlpha', 'sfAlpha2'];
+  const next = (seq: SkillCode[]) => nextInChain(chain, lastForChain(chain, seq));
+
+  it('설치한 뒤 다른 스킬을 써도 다음은 폭파, 폭파한 뒤에는 설치', () => {
+    expect(next(['a11'])).toBe('sfAlpha');
+    expect(next(['sfAlpha', 'a11'])).toBe('sfAlpha2');
+    expect(next(['sfAlpha', 'a11', 'b11', 'sfBeta'])).toBe('sfAlpha2');
+    expect(next(['sfAlpha', 'a11', 'sfAlpha2', 'a11'])).toBe('sfAlpha');
+  });
+
+  it('설치를 지우면 그 설치의 폭파도 지우고, 폭파만 지울 수도 있다', () => {
+    const seq: SkillCode[] = ['sfAlpha', 'a11', 'sfAlpha2', 'sfAlpha', 'sfAlpha2'];
+    expect(removeSkill(seq, 0)).toEqual(['a11', 'sfAlpha', 'sfAlpha2']);
+    expect(removeWithChain(seq, 0)).toEqual(['a11', 'sfAlpha', 'sfAlpha2']);
+    expect(removeWithChain(seq, 3)).toEqual(['sfAlpha', 'a11', 'sfAlpha2']);
+    expect(removeSkill(seq, 2)).toEqual(['sfAlpha', 'a11', 'sfAlpha', 'sfAlpha2']);
+    expect(removeSkill(['sfAlpha', 'sfAlpha', 'sfAlpha2'], 0)).toEqual(['sfAlpha', 'sfAlpha2']);
   });
 });
 

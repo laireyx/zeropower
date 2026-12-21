@@ -141,8 +141,9 @@ export function Timeline({ result, zoom, onEgoTrigger, onRemove }: Props) {
 
   // 에고 웨폰을 발동시킨 동작
   const egoBy = new Map(result.egoTriggers.filter((t) => t.actionId !== undefined).map((t) => [t.actionId!, t]));
-  /** 동작을 에고 웨폰 발동 스킬로 가리키는 값. 본체·어시스트만 */
+  /** 동작을 에고 웨폰 발동 스킬로 가리키는 값. 본체·어시스트만 (쉐도우 플래시는 빼고) */
   const egoTriggerOf = (a: TimelineAction): EgoTrigger | undefined => {
+    if (a.skill && SKILLS[a.skill].egoWeapon === false) return undefined;
     if (a.role === 'main') return { role: 'main', seqIndex: a.seqIndex! };
     if (a.role !== 'assist' || a.triggeredBy === undefined) return undefined;
     const by = ctx.byId.get(a.triggeredBy);
@@ -473,6 +474,8 @@ function ExtraDetails({ e, ctx }: { e: ExtraAttack; ctx: NoteContext }) {
   const by = e.triggeredBy === undefined ? undefined : ctx.byId.get(e.triggeredBy);
   const what = e.character ? `공격 ${e.hit}회째` : e.hit !== undefined ? `폭파 검격 ${e.hit}회째` : '추가 타격';
   const name = BUFFS[e.source].name;
+  // 순서에 넣은 쉐도우 플래시의 검격
+  const inTotal = by?.skill !== undefined && SKILLS[by.skill].detonates !== undefined;
   return (
     <div className={`tip-action tip-extra src-${e.source}`}>
       <div className="tip-head">
@@ -482,7 +485,12 @@ function ExtraDetails({ e, ctx }: { e: ExtraAttack; ctx: NoteContext }) {
       </div>
       <div>
         {fmtInt(e.at)}ms
-        {e.damage > 0 && <span className="muted"> · 피해량 {fmtDamage(e.damage)}% (합계에 넣지 않음)</span>}
+        {e.damage > 0 && (
+          <span className="muted">
+            {' '}
+            · 피해량 {fmtDamage(e.damage)}% ({inTotal ? '폭파 피해량에 포함' : '합계에 넣지 않음'})
+          </span>
+        )}
       </div>
       {by && (
         <div className="tip-note">
